@@ -1,0 +1,85 @@
+# speedwidget - Mac App Store release lanes (adapted from cable-detective, API-key auth, unattended-safe).
+# Build: bash build-app.sh <build>  ->  fastlane mac upload_build  ->  wait_for_build  ->  upload_metadata
+#        ->  publish_privacy  ->  submit_for_review (manual release: Franz releases after his TestFlight check).
+default_platform(:mac)
+
+ROOT = File.expand_path("..", __dir__)
+APP_ID = "com.franzai.speedwidget"
+BUILT_PLIST = File.join(ROOT, "build/speedwidget.app/Contents/Info.plist")
+
+def plist_value(key)
+  value = `/usr/libexec/PlistBuddy -c 'Print #{key}' "#{BUILT_PLIST}"`
+  UI.user_error!("Could not read #{key} from #{BUILT_PLIST} - run build-app.sh first") unless $?.success?
+  value.strip
+end
+
+def asc_key
+  app_store_connect_api_key(
+    key_id: "FJW7WA846Q",
+    issuer_id: "69a6de8b-d55a-47e3-e053-5b8c7c11a4d1",
+    key_filepath: File.expand_path("~/.claude/keys/AuthKey_FJW7WA846Q.p8"),
+    in_house: false
+  )
+end
+
+def deliver_common
+  { api_key: asc_key, app_identifier: APP_ID, platform: "osx", force: true,
+    precheck_include_in_app_purchases: false, skip_binary_upload: true }
+end
+
+platform :mac do
+  desc "Upload build/speedwidget.pkg (made by build-app.sh) to App Store Connect / TestFlight."
+  lane :upload_build do
+    pkg = File.join(ROOT, "build/speedwidget.pkg")
+    UI.user_error!("no #{pkg} - run bash build-app.sh") unless File.exist?(pkg)
+    upload_to_testflight(api_key: asc_key, pkg: pkg, skip_waiting_for_build_processing: true)
+  end
+
+  desc "Wait until the built version/build is VALID in App Store Connect."
+  lane :wait_for_build do
+    asc_key
+    version = plist_value("CFBundleShortVersionString")
+    build_number = plist_value("CFBundleVersion")
+    app = Spaceship::ConnectAPI::App.find(APP_ID)
+    deadline = Time.now + 30 * 60
+    loop do
+      build = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, build_number: build_number, limit: 1).first
+      state = build&.processing_state || "NOT_VISIBLE"
+      UI.message("build #{version} (#{build_number}): #{state}")
+      break if state == Spaceship::ConnectAPI::Build::ProcessingState::VALID
+      UI.user_error!("build processing failed: #{state}") if ["FAILED", "INVALID"].include?(state)
+      UI.user_error!("timed out waiting for build processing") if Time.now >= deadline
+      sleep 30
+    end
+  end
+
+  desc "Create/update the App Store version and push metadata + screenshots."
+  lane :upload_metadata do
+    upload_to_app_store(**deliver_common, app_version: plist_value("CFBundleShortVersionString"),
+      skip_app_version_update: false, skip_metadata: false, metadata_path: "./fastlane/metadata",
+      screenshots_path: "./fastlane/screenshots", overwrite_screenshots: true,
+      submit_for_review: false, automatic_release: false)
+  end
+
+  desc "Publish the App Privacy answer 'Data Not Collected' (spaceship recipe proven in cable-detective)."
+  lane :publish_privacy do
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(
+      key_id: "FJW7WA846Q", issuer_id: "69a6de8b-d55a-47e3-e053-5b8c7c11a4d1",
+      filepath: File.expand_path("~/.claude/keys/AuthKey_FJW7WA846Q.p8"))
+    app = Spaceship::ConnectAPI::App.find(APP_ID)
+    app.fetch_app_data_usages.each(&:delete!)
+    Spaceship::ConnectAPI.post(path: "appDataUsagePublishStates",
+      body: { data: { type: "appDataUsagePublishStates", attributes: { published: true },
+                      relationships: { app: { data: { type: "apps", id: app.id } } } } })
+    UI.success("privacy published as 'Data Not Collected'")
+  end
+
+  desc "Submit the built version for review; manual release so Franz decides go-live."
+  lane :submit_for_review do
+    upload_to_app_store(**deliver_common, app_version: plist_value("CFBundleShortVersionString"),
+      build_number: plist_value("CFBundleVersion"), skip_screenshots: true, skip_metadata: true,
+      skip_app_version_update: false, submit_for_review: true, automatic_release: false,
+      submission_information: { add_id_info_uses_idfa: false, export_compliance_uses_encryption: false,
+                                export_compliance_encryption_updated: false })
+  end
+end

@@ -22,6 +22,9 @@ if CommandLine.arguments.contains("--once") {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let controller = WidgetController(monitor: Monitor())
+let monitor = Monitor()
+let controller = WidgetController(monitor: monitor)
+let statusMenu = StatusMenu { monitor.runNow(trigger: "menu") }
+controller.card.menu = statusMenu.menu
 controller.start()
 app.run()

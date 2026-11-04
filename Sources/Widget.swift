@@ -23,6 +23,7 @@ final class WidgetController: NSObject {
 
     func start() {
         if !Self.headless { window.orderFront(nil) }
+        // Sandboxed apps may only post/observe distributed notifications with userInfo nil (CLI.swift posts nil).
         DistributedNotificationCenter.default().addObserver(forName: Self.runNowNotification, object: nil, queue: .main) { [weak self] _ in
             self?.monitor.runNow(trigger: "run-now notification")
         }
@@ -33,7 +34,7 @@ final class WidgetController: NSObject {
         let stateColor: NSColor = s.state == .online ? .systemGreen : s.state == .offline ? .systemRed : .systemOrange
         card.dot.layer?.backgroundColor = stateColor.cgColor
         card.stateLabel.stringValue = s.state.text.capitalized
-        card.headerIcon.image = NSImage(systemSymbolName: s.state == .online ? "wifi" : "wifi.slash", accessibilityDescription: nil)
+        card.headerIcon.image = NSImage(systemSymbolName: s.state == .online ? "gauge.with.dots.needle.67percent" : "gauge.with.dots.needle.0percent", accessibilityDescription: nil)
         let since = "\(s.state.text.capitalized) since \(Self.time(s.stateSince))"
         card.eventLabel.stringValue = s.lastEventText == s.state.text ? since : "\(since) · last: \(s.lastEventText)"
         renderStability(s.stability)
@@ -44,7 +45,7 @@ final class WidgetController: NSObject {
             : s.burst.map { "Download, 256 KB test at \(Self.time($0.at))" } ?? "Download, click the card to test"
         let networkIcon = s.info.isHotspot ? "iphone" : s.info.kind == "Ethernet" ? "cable.connector" : "network"
         card.networkRow.set(networkIcon, s.info.label)
-        card.radioRow.set(s.info.wifi == nil ? "point.3.connected.trianglepath.dotted" : "wifi", s.info.radioLine)
+        card.radioRow.set(s.info.wifi == nil ? "point.3.connected.trianglepath.dotted" : "antenna.radiowaves.left.and.right", s.info.radioLine)
         card.publicRow.set("mappin.and.ellipse", s.info.publicLine)
         let other = max(s.bytesToday - s.testBytesToday, 0)
         card.footerRow.set("leaf", "used \(Self.kb(s.bytesToday)) today: \(s.testsToday) speed test\(s.testsToday == 1 ? "" : "s") \(Self.kb(s.testBytesToday)), pings \(Self.kb(other)) · click to test")

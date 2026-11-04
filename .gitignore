@@ -2,3 +2,10 @@ build/
 shots/
 .local/
 .local-*.sh
+appstore/embedded.provisionprofile
+marketing/aso/art/trash/
+appstore/build/
+marketing/aso/node_modules/
+marketing/aso/out/
+fastlane/metadata/review_information/phone_number.txt
+fastlane/metadata/review_information/email_address.txt

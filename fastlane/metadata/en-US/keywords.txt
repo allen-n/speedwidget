@@ -1,0 +1,1 @@
+hotspot,latency,network,outage,stability,bandwidth,metered,signal,tethering,uptime,mbps,speedtest

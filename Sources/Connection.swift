@@ -69,7 +69,7 @@ enum ConnectionProbe {
         info.interface = iface?.name ?? "?"
         info.kind = kindName(iface?.type)
         info.isMetered = path.isExpensive || path.isConstrained
-        info.gateway = defaultGateway()
+        info.gateway = Gateway.defaultIPv4()
         info.wifi = iface?.type == .wifi ? WifiInfo.current() : nil
         return info
     }
@@ -94,19 +94,5 @@ enum ConnectionProbe {
         case .cellular: return "Cellular"
         default: return "Other"
         }
-    }
-
-    private static func defaultGateway() -> String {
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/sbin/route")
-        proc.arguments = ["-n", "get", "default"]
-        let pipe = Pipe()
-        proc.standardOutput = pipe
-        proc.standardError = FileHandle.nullDevice
-        guard (try? proc.run()) != nil else { return "" }
-        proc.waitUntilExit()
-        let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        let line = out.split(separator: "\n").first { $0.contains("gateway:") }
-        return line?.split(separator: ":").last?.trimmingCharacters(in: .whitespaces) ?? ""
     }
 }

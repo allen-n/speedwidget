@@ -1,0 +1,5 @@
+speedwidget is a desktop widget with a menu bar icon. No account, login or sign-up is needed.
+1. Launch the app. The widget card appears in the top-right corner of the desktop, under other windows. Speed, ping, stability and Wi-Fi details show within a few seconds.
+2. Click the menu bar icon: Run speed test, Open at Login, Quit. Run speed test downloads 256 KB and updates the card.
+3. Right-click the card: it opens the same menu. Click the card to run a test; hover over any number for its explanation.
+Network use: only Cloudflare, 1.1.1.1 (ping, public IP) and speed.cloudflare.com (256 KB download). No other servers, no analytics, nothing is collected. History stays on the Mac.

@@ -18,6 +18,7 @@ import Foundation
         testBurstPolicy()
         testSpeedHistory()
         testInfoText()
+        testGateway()
         exit(failures == 0 ? 0 : 1)
     }
 
@@ -135,5 +136,22 @@ import Foundation
         store.append(ConnectionEvent(t: Date().addingTimeInterval(-8 * 24 * 3600), state: .offline, link: "old"))
         let reloaded = JSONLStore<ConnectionEvent>(name: "e.jsonl", directory: dir)
         check(reloaded.items.count == 1 && reloaded.items[0].state == .noInternet, "store round trip drops >7 day records")
+    }
+
+    /// The sysctl routing-table reader must agree with `route -n get default` (the old subprocess method).
+    static func testGateway() {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/sbin/route")
+        proc.arguments = ["-n", "get", "default"]
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = FileHandle.nullDevice
+        try? proc.run()
+        proc.waitUntilExit()
+        let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        let expected = out.split(separator: "\n").first { $0.contains("gateway:") }?
+            .split(separator: ":").last?.trimmingCharacters(in: .whitespaces) ?? ""
+        let got = Gateway.defaultIPv4()
+        check(got == expected, "gateway sysctl '\(got)' == route '\(expected)'")
     }
 }

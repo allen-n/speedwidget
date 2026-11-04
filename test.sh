@@ -23,3 +23,4 @@ assert r["bytesUsed"] <= 300_000, f"data budget broken: {r['bytesUsed']}"
 print("PASS real test within 300 KB")
 PY
 bash Tests/events-test.sh
+bash Tests/no-cost-test.sh

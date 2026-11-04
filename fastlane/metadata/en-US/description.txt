@@ -1,0 +1,50 @@
+Internet speed, ping and stability in a Mac desktop widget.
+About 2.5 MB of data a day with automatic checks.
+Each speed test downloads 256 KB, plus network overhead.
+
+Built for an iPhone hotspot, hotel Wi-Fi or any connection with a data limit. Free, no account, no tracking.
+
+SPEED AND PING
+• Download speed in Mbps and ping in ms
+• The last 6 speed tests as bars, failed tests in red
+• Click the card to run a speed test now
+• Ping measures TCP connection time to Cloudflare 1.1.1.1
+
+STABILITY AND OUTAGES
+• Stability rating (stable, unstable, down) from 0 to 100 for the last hour
+• Outage tracking: offline, no internet, back online with the downtime
+• "No internet" means connected, but 2 pings in a row failed
+• Sleep, restarts and network switches are not counted as outages
+
+WI-FI AND HOTSPOT DETAILS
+• Detects Wi-Fi, iPhone hotspot and Ethernet
+• Shows whether macOS reports Low Data Mode
+• Wi-Fi band, channel, signal in dBm and link rate
+• Public IP (click to copy) and the Cloudflare location serving you
+
+6 HOUR HISTORY
+• Chart of traffic, speed tests and ping for up to 6 hours
+• Offline and no-internet periods are marked on the chart
+
+EXPLAINED ON MOUSE-OVER
+Hover over any number to see what it is, what counts as good or bad, the verdict for your current value and the source.
+
+FOR SCRIPTS AND AI AGENTS
+• Command line tool and JSON files for status, history and events
+• Check the connection from a script, or before a big download
+• Includes a skill for Claude Code
+
+DATA USE
+• Real traffic: read from the system's interface counters, 0 bytes
+• Ping: one small TCP handshake to 1.1.1.1 per minute, about 0.36 MB a day
+• Speed test: one 256 KB download from speed.cloudflare.com, automatic at most every 3 hours
+• Manual tests use additional data
+• The footer shows how much data speedwidget used today
+
+PRIVACY
+No account, no tracking, no analytics. History stays on your Mac. The only servers contacted are Cloudflare's 1.1.1.1 and speed.cloudflare.com.
+
+GOOD TO KNOW
+A 256 KB test cannot reach full speed on fast lines, so the result is a lower bound there. The real-traffic peaks in the chart show what your line delivered when you used it. Upload speed is not tested.
+
+Open source under the MIT license: github.com/franzenzenhofer/speedwidget

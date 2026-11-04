@@ -37,7 +37,10 @@ Without manual tests it stays under ~2.5 MB a day. The footer shows exactly how 
 
 ## Install
 
-Requires macOS and the Swift compiler from the Xcode Command Line Tools (`xcode-select --install`). No Xcode needed.
+**Mac App Store** (free): the sandboxed app, same features. The menu bar icon has *Run Speed Test Now*, *Open at
+Login*, *Show Data Folder*, *Copy Terminal Command* and *Quit*. Right-click the widget for the same menu.
+
+**From source** (this repo): requires macOS and the Swift compiler from the Xcode Command Line Tools (`xcode-select --install`). No Xcode needed.
 Developed and tested on macOS 26 with Swift 6.3.
 
 ```bash
@@ -52,6 +55,11 @@ crashes. It sits on the desktop layer (under your windows, on every Space), top-
 Uninstall: `bash uninstall.sh` (moves the LaunchAgent to the Trash; your history stays in
 `~/Library/Application Support/speedwidget/`).
 
+## Privacy
+
+No account, no analytics, no tracking, no server of its own: [docs/privacy.md](docs/privacy.md).
+Release builds for the Mac App Store: `bash build-app.sh` + the lanes in `fastlane/Fastfile`.
+
 ## CLI and API
 
 ```bash
@@ -63,8 +71,11 @@ speedwidget --once            # standalone ping + speed test, no widget needed
 ```
 
 Put it on your PATH with `ln -s "$PWD/build/speedwidget" ~/.local/bin/speedwidget` (or any PATH directory).
+App Store version: menu bar icon > *Copy Terminal Command* puts the matching `ln -s` line on your clipboard
+(the CLI is the app's own executable, `/Applications/speedwidget.app/Contents/MacOS/speedwidget`).
 
-Files in `~/Library/Application Support/speedwidget/`: `status.json` (rewritten on every change), `history.jsonl`,
+Files in `~/Library/Application Support/speedwidget/` (App Store version:
+`~/Library/Containers/com.franzai.speedwidget/Data/Library/Application Support/speedwidget/`): `status.json` (rewritten on every change), `history.jsonl`,
 `events.jsonl`, `widget.log` (plain-text log of every event, test and click).
 
 ### Claude Code skill

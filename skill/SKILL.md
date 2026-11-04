@@ -5,11 +5,11 @@ description: Use whenever you need to know your current internet connection on t
 
 # connection-status (speedwidget API)
 
-The desktop widget `speedwidget` (https://github.com/franzenzenhofer/speedwidget, LaunchAgent `io.github.franzenzenhofer.speedwidget`) measures
+The desktop widget `speedwidget` (https://github.com/franzenzenhofer/speedwidget, LaunchAgent `io.github.franzenzenhofer.speedwidget`, or the Mac App Store app `com.franzai.speedwidget`) measures
 the connection all the time with almost no data and exposes it to Claude. **Read before you guess:**
 never claim the connection is fast/slow/down without this tool output.
 
-## Commands (put `build/speedwidget` on your PATH, see README)
+## Commands (put `build/speedwidget` or `/Applications/speedwidget.app/Contents/MacOS/speedwidget` on your PATH, see README)
 
 | Command | Network cost | What you get |
 |---|---|---|
@@ -19,7 +19,9 @@ never claim the connection is fast/slow/down without this tool output.
 | `speedwidget test` | ~262 KB (only when really needed) | asks the widget for a speed burst now, waits up to 40 s, prints the new status |
 | `speedwidget --once` | ~262 KB | standalone ping + burst, works without the widget |
 
-Raw files: `~/Library/Application Support/speedwidget/{status.json,history.jsonl,events.jsonl}`.
+Raw files: `~/Library/Application Support/speedwidget/{status.json,history.jsonl,events.jsonl}` (source install) or
+`~/Library/Containers/com.franzai.speedwidget/Data/Library/Application Support/speedwidget/` (App Store app).
+The CLI always reads the right one; if you read files directly, use whichever status.json is newer.
 
 ## status.json fields
 
