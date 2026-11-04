@@ -15,8 +15,8 @@ import AppKit
         render("online", FictionalData.snapshot())
         render("hotspot", hotspot())
         render("down", down())
-        render("wifi-tip", FictionalData.snapshot()) { card in
-            card.tips.set(card.radioRow, InfoText.rssi(-58, band: "5 GHz", channel: 36, linkMbps: 573))
+        render("wifi-tip", hotspot()) { card in
+            card.tips.set(card.radioRow, InfoText.rssi(-52, band: "5 GHz", channel: 149, linkMbps: 286))
             card.showTip(at: card.convert(NSPoint(x: 60, y: card.radioRow.bounds.midY), from: card.radioRow))
         }
         render("ping-tip", FictionalData.snapshot()) { card in

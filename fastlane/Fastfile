@@ -1,6 +1,6 @@
 # speedwidget - Mac App Store release lanes (adapted from cable-detective, API-key auth, unattended-safe).
 # Build: bash build-app.sh <build>  ->  fastlane mac upload_build  ->  wait_for_build  ->  upload_metadata
-#        ->  publish_privacy  ->  submit_for_review (manual release: Franz releases after his TestFlight check).
+#        ->  App Privacy 'Data Not Collected' (set once in the ASC web UI)  ->  submit_for_review (manual release: Franz releases after his TestFlight check).
 default_platform(:mac)
 
 ROOT = File.expand_path("..", __dir__)
@@ -59,19 +59,6 @@ platform :mac do
       skip_app_version_update: false, skip_metadata: false, metadata_path: "./fastlane/metadata",
       screenshots_path: "./fastlane/screenshots", overwrite_screenshots: true,
       submit_for_review: false, automatic_release: false)
-  end
-
-  desc "Publish the App Privacy answer 'Data Not Collected' (spaceship recipe proven in cable-detective)."
-  lane :publish_privacy do
-    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(
-      key_id: "FJW7WA846Q", issuer_id: "69a6de8b-d55a-47e3-e053-5b8c7c11a4d1",
-      filepath: File.expand_path("~/.claude/keys/AuthKey_FJW7WA846Q.p8"))
-    app = Spaceship::ConnectAPI::App.find(APP_ID)
-    app.fetch_app_data_usages.each(&:delete!)
-    Spaceship::ConnectAPI.post(path: "appDataUsagePublishStates",
-      body: { data: { type: "appDataUsagePublishStates", attributes: { published: true },
-                      relationships: { app: { data: { type: "apps", id: app.id } } } } })
-    UI.success("privacy published as 'Data Not Collected'")
   end
 
   desc "Submit the built version for review; manual release so Franz decides go-live."

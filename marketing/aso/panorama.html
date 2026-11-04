@@ -1,0 +1,114 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:HNC;src:local("HelveticaNeue-CondensedBold"),local("Helvetica Neue Condensed Bold");}
+html,body{margin:0;background:#05070D}
+#pano{position:relative;overflow:hidden;background:#05070D;isolation:isolate}
+.abs{position:absolute}
+.glow{position:absolute;border-radius:50%;filter:blur(40px)}
+.art{position:absolute;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent 100%);transform-origin:center}
+.art img{display:block;width:100%;height:auto}
+.hl{position:absolute;font-family:HNC,"Helvetica Neue",sans-serif;font-weight:800;font-size:178px;line-height:164px;color:#fff;letter-spacing:1px;white-space:nowrap}
+.sup{position:absolute;font-family:-apple-system,"SF Pro Display","Helvetica Neue",sans-serif;font-weight:400;font-size:62px;line-height:76px;color:#A9B3C7;white-space:nowrap}
+.stage{position:absolute;border-radius:64px;border:2px solid rgba(255,255,255,.09);overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.55)}
+.crop{position:absolute;overflow:hidden;border-radius:56px;filter:drop-shadow(0 50px 70px rgba(0,0,0,.6))}
+.crop img{position:absolute;display:block}
+.logo{position:absolute;width:150px;height:150px}
+.term{position:absolute;border-radius:36px;background:#0B0E16;border:2px solid rgba(255,255,255,.14);box-shadow:0 50px 120px rgba(0,0,0,.7);overflow:hidden}
+.tbar{height:100px;background:#1A1E2B;display:flex;align-items:center;padding-left:40px;gap:22px;font:500 44px -apple-system,"Helvetica Neue",sans-serif;color:#8C94A8}
+.dot{width:34px;height:34px;border-radius:50%}
+.code{margin:0;padding:34px 56px;font:500 44px/66px "SF Mono",Menlo,Monaco,monospace;color:#E6EAF3;white-space:pre}
+.k{color:#7FB8FF}.s{color:#7EE29A}.n{color:#FFB86B}.p{color:#BF5AF2}.c{color:#8C94A8}
+.label{position:absolute;font:700 44px -apple-system,"Helvetica Neue",sans-serif;letter-spacing:3px;white-space:nowrap}
+</style></head>
+<body><div id="pano"></div>
+<script>
+(async()=>{
+try{
+const S=window.__STORY,W=2880,H=1800,N=S.panels.length;
+const pano=document.getElementById('pano');
+pano.style.width=W*N+'px';pano.style.height=H+'px';
+const mk=(cls,css,parent=pano,tag='div')=>{const e=document.createElement(tag);e.className=cls;Object.assign(e.style,css);parent.appendChild(e);return e};
+const px=v=>v+'px';
+const hexA=(c,o)=>{const n=parseInt(c.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${o})`};
+// global glows
+for(const g of S.glows){mk('glow',{left:px(g.x-g.r),top:px(g.y-g.r),width:px(2*g.r),height:px(2*g.r),background:`radial-gradient(circle,${hexA(g.color,g.o*2.2)} 0%,${hexA(g.color,0)} 70%)`})}
+// global ribbon across all seams
+const svgNS='http://www.w3.org/2000/svg';
+const svg=document.createElementNS(svgNS,'svg');
+svg.setAttribute('width',W*N);svg.setAttribute('height',H);svg.style.cssText='position:absolute;left:0;top:0';
+const accents=S.panels.map(p=>p.accent);
+let defs=`<defs><linearGradient id="rg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W*N}" y2="0">`+accents.map((c,i)=>`<stop offset="${(i+0.5)/N}" stop-color="${c}"/>`).join('')+`</linearGradient><filter id="bl" x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation="14"/></filter></defs>`;
+let d='';for(let x=0;x<=W*N;x+=24){const y=S.ribbon.baseY+S.ribbon.amp*Math.sin(x/1100)+60*Math.sin(x/430+1);d+=(x?'L':'M')+x+' '+y.toFixed(1)}
+svg.innerHTML=defs+`<path d="${d}" fill="none" stroke="url(#rg)" stroke-width="26" opacity=".55" filter="url(#bl)"/><path d="${d}" fill="none" stroke="url(#rg)" stroke-width="5" opacity=".9"/>`;
+pano.appendChild(svg);
+const load=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('load fail '+src));i.src=src});
+const cap=await Promise.all(['online','hotspot','down','wifi-tip','ping-tip'].map(n=>load(`captures/${n}.png`)));
+const caps=Object.fromEntries(['online','hotspot','down','wifi-tip','ping-tip'].map((n,i)=>[n,cap[i]]));
+const icon=await load('../../appstore/icon-1024.png');
+function cropEl(parent,c,left,top){
+  const im=caps[c.src];const nw=im.naturalWidth,nh=im.naturalHeight;
+  let cw=nw,ch=nh,cx=0,cy=0,dw;
+  if(c.crop){[cx,cy,cw,ch]=c.crop;dw=c.dw}else{dw=c.h*nw/nh}
+  const sc=dw/cw;const box=mk('crop',{left:px(left),top:px(top),width:px(dw),height:px(ch*sc)},parent);
+  const img=mk('',{},box,'img');img.src=im.src;img.style.width=px(nw*sc);img.style.left=px(-cx*sc);img.style.top=px(-cy*sc);
+  return box;
+}
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+S.panels.forEach((p,i)=>{
+  const ox=i*W;
+  // art
+  for(const a of p.art||[]){const h=a.w*1; const el=mk('art',{left:px(ox+a.x-a.w/2),top:px(a.y-a.w/2),width:px(a.w),opacity:a.o??1,transform:`rotate(${a.rot||0}deg)`});const im=mk('',{},el,'img');im.src=`art/${a.src}.png`;im.addEventListener('load',()=>{el.style.top=px(a.y-im.naturalHeight*a.w/im.naturalWidth/2)})}
+  // text
+  const hl=mk('hl',{left:px(ox+150),top:px(130)});
+  hl.innerHTML=p.headline.map(l=>esc(l).replace(/\{(.+?)\}/g,`<span style="color:${p.accent}">$1</span>`)).join('<br>');
+  mk('sup',{left:px(ox+156),top:px(130+164*p.headline.length+34)}).textContent=p.support;
+  if(p.logo){const lg=mk('logo',{left:px(ox+2780-150),top:px(30),display:'none'});}
+  // stage + capture
+  if(p.capture){
+    const sx=ox+1400,sy=80,sw=1380,sh=1640;
+    const st=mk('stage',{left:px(sx),top:px(sy),width:px(sw),height:px(sh),background:`radial-gradient(120% 90% at 30% 20%,${hexA(p.accent,.38)},rgba(20,26,48,.9) 55%,#0A0E1A 100%)`});
+    mk('',{position:'absolute',left:0,top:0,width:'100%',height:'56px',background:'rgba(255,255,255,.06)'},st);
+    for(let k=0;k<3;k++)mk('',{position:'absolute',left:px(34+k*40),top:'20px',width:'18px',height:'18px',borderRadius:'50%',background:'rgba(255,255,255,.25)'},st);
+    const c=p.capture;const im=caps[c.src];
+    const dw=c.crop?c.dw:c.h*im.naturalWidth/im.naturalHeight;const dh=c.crop?c.crop[3]*dw/c.crop[2]:c.h;
+    cropEl(pano,c,sx+(sw-dw)/2,sy+56+(sh-56-dh)/2);
+  }
+  if(p.callout){
+    const k=p.callout;const bx=ox+k.x;
+    const b=cropEl(pano,{src:k.src,crop:k.crop,dw:k.dw},bx,k.y);b.style.border=`6px solid ${p.accent}`;b.style.borderRadius='44px';b.style.boxShadow=`0 0 90px ${hexA(p.accent,.45)}`;b.style.background='#F4F6FB';
+    const lb=mk('label',{left:px(bx+8),top:px(k.y-72),color:p.accent});lb.textContent=k.label;
+  }
+  if(p.terminal){
+    const t=mk('term',{left:px(ox+1240),top:px(330),width:'1300px'});
+    t.innerHTML=`<div class="tbar"><div class="dot" style="background:#FF5F57"></div><div class="dot" style="background:#FEBC2E"></div><div class="dot" style="background:#28C840"></div><span style="margin-left:40px">speedwidget - zsh</span></div><pre class="code"><span class="p">$</span> speedwidget status
+{
+  <span class="k">"state"</span>: <span class="s">"online"</span>,
+  <span class="k">"network"</span>: <span class="s">"Wi-Fi"</span>,
+  <span class="k">"pingMs"</span>: <span class="n">24</span>,
+  <span class="k">"burstMbps"</span>: <span class="n">48.2</span>,
+  <span class="k">"publicIP"</span>: <span class="s">"203.0.113.7"</span>,
+  <span class="k">"cloudflareLocation"</span>: <span class="s">"VIE AT"</span>,
+  <span class="k">"widgetBytesToday"</span>: <span class="n">1843200</span>,
+  <span class="k">"stability"</span>: {
+    <span class="k">"label"</span>: <span class="s">"stable"</span>,
+    <span class="k">"score"</span>: <span class="n">96</span>
+  }
+}</pre>`;
+  }
+  if(p.tip){
+    const k=p.tip;const b=cropEl(pano,k,ox+k.x,k.y);b.style.border=`6px solid ${p.accent}`;b.style.borderRadius='40px';b.style.background='#fff';b.style.boxShadow=`0 0 90px ${hexA(p.accent,.4)}`;
+  }
+  if(p.logo){
+    const lg=mk('logo',{left:px(ox+150),top:px(1580),width:'150px',height:'150px',filter:'drop-shadow(0 16px 30px rgba(0,0,0,.6))'},pano,'img');lg.src=icon.src;
+    const nm=mk('label',{left:px(ox+330),top:px(1620),color:'#fff',fontSize:'64px',letterSpacing:'0'});nm.textContent='speedwidget';
+  }
+});
+await Promise.all([...document.images].map(im=>im.complete?1:new Promise(r=>{im.addEventListener('load',r);im.addEventListener('error',r)})));
+await new Promise(r=>setTimeout(r,300));
+// fix art vertical centring now that sizes are known
+document.querySelectorAll('.art').forEach((el,idx)=>{});
+window.__done=true;
+}catch(e){window.__error=String(e&&e.stack||e)}
+})();
+</script></body></html>

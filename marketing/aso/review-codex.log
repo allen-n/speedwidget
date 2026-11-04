@@ -1,0 +1,59 @@
+Reading prompt from stdin...
+OpenAI Codex v0.166.0
+--------
+workdir: /Users/franzenzenhofer/dev/speedwidget/marketing/aso
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: high
+reasoning summaries: none
+session id: 01a1a65b-5dda-7131-9373-d055558d3561
+--------
+user
+You are a Mac App Store creative director. The attached images are the 6 screenshots (2880x1800) for 'speedwidget: Internet Monitor', a free macOS desktop widget showing internet speed, ping and stability while using almost no data. Judge honestly: would they pass App Review (guideline 2.3.3 / 2.3.7: show the app in use, nothing misleading), are headlines readable as thumbnails, any typos, overlaps, cut-off text or inconsistent claims? Verdict per panel (ship / fix) and only concrete must-fix issues. Be brief.
+codex
+I’ll check the screenshots against Apple’s current wording and flag only concrete issues that affect review or readability.
+web search: 
+web search: site.developer.apple.com app review guidelines 2.3.3 2.3.7 screenshots
+web search: 
+exec
+/bin/zsh -lc "rg -n '2\\.5|256|speedwidget status|widgetBytesToday' --glob '"'!package-lock.json'"' --glob '"'!*.svg'"' --glob '"'!*.html'"' --glob '"'!*.json'"' ." in /Users/franzenzenhofer/dev/speedwidget/marketing/aso
+ succeeded in 0ms:
+./art/codex-run.log:596:drwxr-xr-x@  8 franzenzenhofer  staff  256 Oct 24 15:52 01a16df3-b9b8-7cb1-a13b-ab05ee044af7
+./art/codex-run.log:749:drwxr-xr-x@  3 franzenzenhofer  staff   96 Oct 20 01:16 01a1563c-37ce-7540-8ba8-47a791419256
+./art/codex-run.log:795:drwxr-xr-x@  8 franzenzenhofer  staff  256 Oct 19 15:45 01a1542b-dddb-71d1-b7c4-b757767f5855
+./art/codex-run.log:842:drwxr-xr-x@  8 franzenzenhofer  staff  256 Oct  4 13:31 01a10664-b06f-7fe2-93c9-f8add2b2dadc
+
+web search: https://developer.apple.com/app-store/review/guidelines/
+codex
+**Likely review-compatible after fixes**, assuming the widget, tooltips and CLI match the shipping app. Apple permits graphic overlays around app screenshots; nothing here obviously violates 2.3.7. Approval isn’t guaranteed. [Apple guidelines](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)
+
+| Panel | Verdict | Concrete must-fix |
+|---|---|---|
+| **1 — Speed and ping** | **Ship** | None. |
+| **2 — Almost no data** | **Fix** | Qualify “About 2.5 MB a day” with its operating assumptions. The hourly tests shown would consume roughly **6 MB over 24 continuous hours**, before ping and overhead. |
+| **3 — Goes down** | **Ship** | None. The retained speed reading has a timestamp; the outage state is clear. |
+| **4 — Wi-Fi / hotspot** | **Ship** | None. The tooltip overlap is intentional and readable. |
+| **5 — History** | **Ship** | None. |
+| **6 — CLI / JSON** | **Fix** | Move or remove the ping tooltip: it covers the JSON’s stability object—the feature this panel advertises. |
+
+**Thumbnail readability:** all six main headlines are readable. Subtitles and interface details need enlargement, which is expected.
+
+**Typos / clipping:** no obvious spelling errors or unintentionally cut-off text. “256 KB per test” describes the test payload; if presented as total network consumption, qualify it as **“256 KB download per test.”**
+tokens used
+10,230
+**Likely review-compatible after fixes**, assuming the widget, tooltips and CLI match the shipping app. Apple permits graphic overlays around app screenshots; nothing here obviously violates 2.3.7. Approval isn’t guaranteed. [Apple guidelines](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)
+
+| Panel | Verdict | Concrete must-fix |
+|---|---|---|
+| **1 — Speed and ping** | **Ship** | None. |
+| **2 — Almost no data** | **Fix** | Qualify “About 2.5 MB a day” with its operating assumptions. The hourly tests shown would consume roughly **6 MB over 24 continuous hours**, before ping and overhead. |
+| **3 — Goes down** | **Ship** | None. The retained speed reading has a timestamp; the outage state is clear. |
+| **4 — Wi-Fi / hotspot** | **Ship** | None. The tooltip overlap is intentional and readable. |
+| **5 — History** | **Ship** | None. |
+| **6 — CLI / JSON** | **Fix** | Move or remove the ping tooltip: it covers the JSON’s stability object—the feature this panel advertises. |
+
+**Thumbnail readability:** all six main headlines are readable. Subtitles and interface details need enlargement, which is expected.
+
+**Typos / clipping:** no obvious spelling errors or unintentionally cut-off text. “256 KB per test” describes the test payload; if presented as total network consumption, qualify it as **“256 KB download per test.”**

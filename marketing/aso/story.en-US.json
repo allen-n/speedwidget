@@ -1,0 +1,79 @@
+{
+  "locale": "en-US",
+  "note": "{braces} = accent word. Coordinates are local to the 2880x1800 panel; art x may overflow into the next panel so seams continue. Capture: h = displayed height, or crop [x,y,w,h] in capture px with dw = displayed width.",
+  "ribbon": { "baseY": 1560, "amp": 110 },
+  "glows": [
+    { "x": 2300, "y": 900, "r": 1300, "color": "#30D158", "o": 0.22 },
+    { "x": 5500, "y": 800, "r": 1300, "color": "#30D158", "o": 0.18 },
+    { "x": 8600, "y": 1000, "r": 1500, "color": "#FF453A", "o": 0.22 },
+    { "x": 11300, "y": 900, "r": 1300, "color": "#0A84FF", "o": 0.24 },
+    { "x": 14300, "y": 900, "r": 1300, "color": "#64D2FF", "o": 0.2 },
+    { "x": 17000, "y": 900, "r": 1400, "color": "#BF5AF2", "o": 0.24 },
+    { "x": 2880, "y": 1500, "r": 900, "color": "#30D158", "o": 0.12 },
+    { "x": 8640, "y": 300, "r": 800, "color": "#FF9F0A", "o": 0.08 },
+    { "x": 11520, "y": 1500, "r": 900, "color": "#0A84FF", "o": 0.12 },
+    { "x": 14400, "y": 300, "r": 800, "color": "#64D2FF", "o": 0.1 }
+  ],
+  "panels": [
+    {
+      "headline": ["SPEED AND {PING}", "AT A GLANCE"],
+      "support": "Download, ping and your last 6 tests",
+      "accent": "#30D158",
+      "logo": true,
+      "capture": { "src": "online", "h": 1560 },
+      "art": [
+        { "src": "speed-needle", "x": 640, "y": 1180, "w": 980, "o": 0.95 },
+        { "src": "pulse-line", "x": 2900, "y": 1500, "w": 1500, "o": 0.7, "rot": -4 }
+      ]
+    },
+    {
+      "headline": ["ALMOST NO", "{DATA} USED"],
+      "support": "Automatic checks: about 2.5 MB a day",
+      "accent": "#30D158",
+      "capture": { "src": "hotspot", "h": 1560 },
+      "callout": { "src": "hotspot", "crop": [0, 2514, 1260, 219], "dw": 1500, "x": 110, "y": 760, "label": "TODAY'S DATA, RIGHT IN THE WIDGET" },
+      "art": [
+        { "src": "leaf-data", "x": 700, "y": 1380, "w": 900, "o": 0.95 }
+      ]
+    },
+    {
+      "headline": ["KNOW WHEN", "IT GOES {DOWN}"],
+      "support": "Stability rating and outage log",
+      "accent": "#FF453A",
+      "capture": { "src": "down", "h": 1560 },
+      "art": [
+        { "src": "pulse-line", "x": 700, "y": 1330, "w": 1500, "o": 0.9, "rot": 2 },
+        { "src": "hotspot-orbs", "x": 1060, "y": 940, "w": 560, "o": 0.9 }
+      ]
+    },
+    {
+      "headline": ["WI-FI AND", "{HOTSPOT}", "DETAILS"],
+      "support": "Band, channel, signal, link rate, public IP",
+      "accent": "#0A84FF",
+      "capture": { "src": "wifi-tip", "h": 1560 },
+      "art": [
+        { "src": "hotspot-orbs", "x": 520, "y": 1330, "w": 800, "o": 0.95 },
+        { "src": "globe-glow", "x": 1130, "y": 1580, "w": 560, "o": 0.9 }
+      ]
+    },
+    {
+      "headline": ["6 HOURS OF", "{HISTORY}"],
+      "support": "Traffic, speed tests and ping on one chart",
+      "accent": "#64D2FF",
+      "capture": { "src": "online", "crop": [0, 1538, 1260, 1195], "dw": 1300 },
+      "art": [
+        { "src": "chart-ribbon", "x": 640, "y": 1380, "w": 1400, "o": 0.95 }
+      ]
+    },
+    {
+      "headline": ["{CLI} AND JSON", "FOR SCRIPTS"],
+      "support": "Built for scripts and AI agents",
+      "accent": "#BF5AF2",
+      "logo": true,
+      "terminal": true,
+      "art": [
+        { "src": "hotspot-orbs", "x": 560, "y": 1250, "w": 1000, "o": 0.95 }
+      ]
+    }
+  ]
+}
