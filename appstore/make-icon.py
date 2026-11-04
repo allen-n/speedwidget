@@ -1,9 +1,11 @@
 """Build the macOS app icon from the Codex master (marketing/aso/art/icon-draft.png).
 
 Crops the squircle, places it on Apple's macOS grid (824 px body on a 1024 canvas, transparent outside),
-cuts a clean rounded-rect alpha mask, writes appstore/icon-1024.png and appstore/AppIcon.icns.
+cuts a clean rounded-rect alpha mask, writes appstore/icon-1024.png, appstore/AppIcon.icns and appstore/Assets.car
+(asset catalog compiled by actool: the Mac App Store rejects bundles without one, ITMS-90546).
 Usage: python3 -I appstore/make-icon.py   (run from the repo root)
 """
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -40,20 +42,41 @@ def build_master() -> Image.Image:
     return canvas
 
 
-def write_icns(master: Image.Image) -> None:
-    iconset = OUT_DIR / "build" / "AppIcon.iconset"
-    iconset.mkdir(parents=True, exist_ok=True)
+def write_icon_files(master: Image.Image) -> None:
+    """iconset -> AppIcon.icns, and the same PNGs as an asset catalog -> Assets.car via actool."""
+    build = OUT_DIR / "build"
+    iconset = build / "AppIcon.iconset"
+    appiconset = build / "AppIcon.xcassets" / "AppIcon.appiconset"
+    for folder in (iconset, appiconset):
+        folder.mkdir(parents=True, exist_ok=True)
+    images = []
     for size in SIZES:
-        master.resize((size, size), Image.LANCZOS).save(iconset / f"icon_{size}x{size}.png")
-        master.resize((size * 2, size * 2), Image.LANCZOS).save(iconset / f"icon_{size}x{size}@2x.png")
+        for scale in (1, 2):
+            name = f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"
+            png = master.resize((size * scale, size * scale), Image.LANCZOS)
+            png.save(iconset / name)
+            png.save(appiconset / name)
+            images.append({"size": f"{size}x{size}", "idiom": "mac", "filename": name, "scale": f"{scale}x"})
+    master.save(appiconset / "icon_1024x1024.png")
+    images.append({"size": "1024x1024", "idiom": "mac-app-store", "filename": "icon_1024x1024.png", "scale": "1x"})
+    info = {"version": 1, "author": "xcode"}
+    (appiconset / "Contents.json").write_text(json.dumps({"images": images, "info": info}, indent=2))
+    (appiconset.parent / "Contents.json").write_text(json.dumps({"info": info}))
     subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(OUT_DIR / "AppIcon.icns")], check=True)
+    compiled = build / "actool-out"
+    compiled.mkdir(exist_ok=True)
+    subprocess.run(["xcrun", "actool", "--compile", str(compiled), "--platform", "macosx",
+                    "--minimum-deployment-target", "14.0", "--app-icon", "AppIcon", "--include-all-app-icons",
+                    "--output-partial-info-plist", str(build / "actool-Info.plist"), str(appiconset.parent)],
+                   check=True, stdout=subprocess.DEVNULL)
+    (OUT_DIR / "Assets.car").write_bytes((compiled / "Assets.car").read_bytes())
 
 
 def main() -> None:
     master = build_master()
     master.save(OUT_DIR / "icon-1024.png")
-    write_icns(master)
-    print(f"wrote {OUT_DIR / 'icon-1024.png'} and {OUT_DIR / 'AppIcon.icns'}")
+    write_icon_files(master)
+    print(f"wrote icon-1024.png, AppIcon.icns, Assets.car in {OUT_DIR}")
 
 
 if __name__ == "__main__":

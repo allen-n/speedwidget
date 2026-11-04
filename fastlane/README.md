@@ -39,14 +39,6 @@ Wait until the built version/build is VALID in App Store Connect.
 
 Create/update the App Store version and push metadata + screenshots.
 
-### mac publish_privacy
-
-```sh
-[bundle exec] fastlane mac publish_privacy
-```
-
-Publish the App Privacy answer 'Data Not Collected' (spaceship recipe proven in cable-detective).
-
 ### mac submit_for_review
 
 ```sh
