@@ -37,8 +37,12 @@ Without manual tests it stays under ~2.5 MB a day. The footer shows exactly how 
 
 ## Install
 
-**Mac App Store** (free): the sandboxed app, same features. The menu bar icon has *Run Speed Test Now*, *Open at
-Login*, *Show Data Folder*, *Copy Terminal Command* and *Quit*. Right-click the widget for the same menu.
+Click the **menu bar icon** to see the current connection, last download speed, last ping, and last-test date/time.
+The summary refreshes whenever you open the menu, without running a test. Testing status or the latest failed test
+appears when applicable. Right-click the desktop widget for the same menu.
+
+**Mac App Store** (free): the sandboxed app, same features. The menu also has *Run Speed Test Now*, *Open at
+Login*, *Show Data Folder*, *Copy Terminal Command* and *Quit*.
 
 **From source** (this repo): requires macOS and the Swift compiler from the Xcode Command Line Tools (`xcode-select --install`). No Xcode needed.
 Developed and tested on macOS 26 with Swift 6.3.

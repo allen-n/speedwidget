@@ -1,16 +1,19 @@
 import AppKit
 
 /// Menu bar icon + the same menu on right-click of the card: the visible controls of the app
-/// (run a test, open at login, data folder, terminal command, about, quit).
+/// Latest measurements above the existing app commands; opening the menu never runs a test.
 final class StatusMenu: NSObject, NSMenuDelegate {
     static let cliLinkTarget = "~/.local/bin/speedwidget"
 
     let menu = NSMenu()
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let snapshot: () -> Snapshot
     private let runNow: () -> Void
+    private let summaryItems = (0..<5).map { _ in NSMenuItem(title: "", action: nil, keyEquivalent: "") }
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
-    init(runNow: @escaping () -> Void) {
+    init(snapshot: @escaping () -> Snapshot, runNow: @escaping () -> Void) {
+        self.snapshot = snapshot
         self.runNow = runNow
         super.init()
         item.button?.image = NSImage(systemSymbolName: "gauge.with.dots.needle.67percent", accessibilityDescription: "speedwidget")
@@ -21,6 +24,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     private func build() {
+        for entry in summaryItems {
+            entry.isEnabled = false
+            menu.addItem(entry)
+        }
+        menu.addItem(.separator())
         add("Run Speed Test Now (256 KB)", #selector(runTest), key: "t")
         menu.addItem(.separator())
         if LoginItem.isAvailable { loginItem.target = self; menu.addItem(loginItem) }
@@ -37,7 +45,26 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(entry)
     }
 
-    func menuWillOpen(_ menu: NSMenu) { loginItem.state = LoginItem.isEnabled ? .on : .off }
+    func menuWillOpen(_ menu: NSMenu) {
+        loginItem.state = LoginItem.isEnabled ? .on : .off
+        let s = snapshot()
+        let failure = s.lastFailedTest.flatMap { failure in
+            failure.at >= (s.burst?.at ?? .distantPast) ? failure : nil
+        }
+        let latestTest = failure?.at ?? s.burst?.at
+        let download = s.burst.map { String(format: "%.1f Mbps", $0.mbps) } ?? "Not measured yet"
+        let ping = s.pingMs.map { "\(Int($0)) ms" } ?? "Not measured yet"
+        let testedAt = latestTest.map { DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short) }
+            ?? "Not measured yet"
+        var titles = ["\(s.state.text.capitalized) · \(s.info.label)", "Last download: \(download)",
+                      "Last ping: \(ping)", "Last test: \(testedAt)"]
+        if s.isTesting { titles.append("Testing now (256 KB)…") }
+        else if let failure { titles.append(failure.text) }
+        for (index, entry) in summaryItems.enumerated() {
+            entry.isHidden = index >= titles.count
+            entry.title = index < titles.count ? titles[index] : ""
+        }
+    }
 
     @objc private func runTest() { runNow() }
     @objc private func toggleLogin() { loginItem.state = LoginItem.toggle() ? .on : .off }

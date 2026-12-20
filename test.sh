@@ -6,6 +6,8 @@ bash build.sh >/dev/null
 LIB=$(ls Sources/*.swift | grep -v main.swift)
 swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o build/logic-test Tests/LogicTest.swift $LIB
 ./build/logic-test
+swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o build/statusmenu-test Tests/StatusMenuTest.swift $LIB
+./build/statusmenu-test
 swiftc -swift-version 5 -parse-as-library -o build/clickcard-test Tests/ClickCardTest.swift Sources/ClickCard.swift
 ./build/clickcard-test
 swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o build/hover-test Tests/HoverRenderTest.swift $LIB

@@ -24,7 +24,7 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let monitor = Monitor()
 let controller = WidgetController(monitor: monitor)
-let statusMenu = StatusMenu { monitor.runNow(trigger: "menu") }
+let statusMenu = StatusMenu(snapshot: { monitor.snap }) { monitor.runNow(trigger: "menu") }
 controller.card.menu = statusMenu.menu
 controller.start()
 app.run()
