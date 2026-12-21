@@ -2,8 +2,8 @@ import CoreWLAN
 import Foundation
 import Network
 
-/// Everything known about the current connection. Local facts cost 0 bytes;
-/// public IP + Cloudflare location come from one ~200 byte trace, fetched only on network change.
+/// Local connection facts, read without external requests.
+/// Legacy public-IP/location properties remain only for old renderer fixtures; no lookup is performed.
 struct ConnectionInfo {
     var interface = "?"
     var kind = "offline"
@@ -59,8 +59,6 @@ struct WifiInfo {
 }
 
 enum ConnectionProbe {
-    static let traceURL = URL(string: "https://1.1.1.1/cdn-cgi/trace")!
-
     /// Local facts from the path, 0 bytes.
     static func local(from path: NWPath) -> ConnectionInfo {
         var info = ConnectionInfo()
@@ -72,19 +70,6 @@ enum ConnectionProbe {
         info.gateway = Gateway.defaultIPv4()
         info.wifi = iface?.type == .wifi ? WifiInfo.current() : nil
         return info
-    }
-
-    /// Public IP + Cloudflare colo/country. One tiny request.
-    static func publicInfo() async -> (ip: String, location: String)? {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 10
-        guard let (data, _) = try? await URLSession(configuration: config).data(from: traceURL),
-              let text = String(data: data, encoding: .utf8) else { return nil }
-        let pairs = Dictionary(text.split(separator: "\n").compactMap { line -> (String, String)? in
-            let parts = line.split(separator: "=", maxSplits: 1).map(String.init)
-            return parts.count == 2 ? (parts[0], parts[1]) : nil
-        }, uniquingKeysWith: { a, _ in a })
-        return (pairs["ip"] ?? "", "\(pairs["colo"] ?? "?") \(pairs["loc"] ?? "")")
     }
 
     private static func kindName(_ type: NWInterface.InterfaceType?) -> String {

@@ -1,34 +1,19 @@
 import AppKit
 
-/// `speedwidget --once` runs ping + 256 KB download + 256 KB upload and prints JSON.
-/// `speedwidget` with no args starts monitoring with a menu bar icon, without a desktop card.
 if let code = CLI.run(CommandLine.arguments) { exit(code) }
 
+// Explicit, potentially data-heavy test. Never called by startup or background timers.
 if CommandLine.arguments.contains("--once") {
     Task {
-        var result: [String: Any] = ["pingMs": await Ping.run() ?? -1]
-        var bytesUsed = Ping.estimatedBytes
-        var failed = false
         do {
-            let download = try await Burst.run()
-            result["burstMbps"] = download.mbps
-            bytesUsed += download.bytesUsed
+            let result = try await NetworkQuality().run()
+            let json = try JSONEncoder().encode(result)
+            print(String(data: json, encoding: .utf8)!)
+            exit(result.error == nil ? 0 : 1)
         } catch {
-            result["downloadError"] = Monitor.shortError(error)
-            bytesUsed += Burst.tlsOverheadEstimate
-            failed = true
+            FileHandle.standardError.write("speedwidget error: \(error)\n".data(using: .utf8)!)
+            exit(1)
         }
-        bytesUsed += UploadBurst.estimatedBytes
-        do {
-            result["uploadMbps"] = try await UploadBurst.run().mbps
-        } catch {
-            result["uploadError"] = Monitor.shortError(error)
-            failed = true
-        }
-        result["bytesUsed"] = bytesUsed
-        let json = try! JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
-        print(String(data: json, encoding: .utf8)!)
-        exit(failed ? 1 : 0)
     }
     dispatchMain()
 }

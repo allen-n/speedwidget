@@ -4,8 +4,8 @@ import Foundation
 ///   speedwidget status            live status JSON; exit 2 if the widget is not running (status stale)
 ///   speedwidget history [hours]   per-minute samples as JSONL (default 6 h)
 ///   speedwidget events [hours]    connection events as JSONL (default 24 h)
-///   speedwidget test              ask the running app for paired 256 KB down/up tests, print status
-///   speedwidget --once            standalone ping + download + upload, prints JSON
+///   speedwidget test              request a manual, data-heavy networkQuality test; print completed status
+///   speedwidget --once            standalone networkQuality test (no background probe)
 enum CLI {
     static let staleAfter: TimeInterval = 180
     static let testTimeout: TimeInterval = 65
@@ -25,6 +25,7 @@ enum CLI {
 
     static let usage = """
     speedwidget status | history [hours] | events [hours] | test | --once
+    test / --once: manual Apple networkQuality test; can use substantial data.
     status file: \(StatusFile().url.path)
     """
 

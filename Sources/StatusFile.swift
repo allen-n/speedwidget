@@ -24,10 +24,15 @@ struct Status: Codable {
     let burstAt: Date?
     let uploadMbps: Double?
     let uploadAt: Date?
+    let idleLatencyMs: Double?
+    let responsivenessRpm: Double?
+    let measurementSource: String
     /// ISO 8601 with fractional seconds so subsecond CLI tests cannot be mistaken for stale results.
     let testCompletedAt: String?
     let testing: Bool
-    let widgetBytesToday: Int
+    /// Unknown: the system test does not document complete byte accounting.
+    let widgetBytesToday: Int?
+    let reachabilityBytesToday: Int
     let last6h: Window
     let stability: StabilityRating?
     let lastFailedTest: String?
@@ -56,8 +61,9 @@ final class StatusFile {
             iPhoneHotspot: s.info.isHotspot, gateway: s.info.gateway, wifi: wifi, publicIP: s.info.publicIP,
             cloudflareLocation: s.info.location, pingMs: s.pingMs, burstMbps: s.burst?.mbps, burstAt: s.burst?.at,
             uploadMbps: s.upload?.mbps, uploadAt: s.upload?.at,
+            idleLatencyMs: s.idleLatencyMs, responsivenessRpm: s.responsivenessRpm, measurementSource: "networkQuality",
             testCompletedAt: s.testCompletedAt?.ISO8601Format(.init(includingFractionalSeconds: true)),
-            testing: s.isTesting, widgetBytesToday: s.bytesToday, last6h: window(s.samples),
+            testing: s.isTesting, widgetBytesToday: nil, reachabilityBytesToday: s.bytesToday, last6h: window(s.samples),
             stability: s.stability, lastFailedTest: s.lastFailedTest?.text, lastFailedTestAt: s.lastFailedTest?.at,
             files: ["history": dir.appendingPathComponent("history.jsonl").path,
                     "events": dir.appendingPathComponent("events.jsonl").path]
