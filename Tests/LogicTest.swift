@@ -12,6 +12,7 @@ import Foundation
     static func main() {
         testStateMachine()
         testBurstMath()
+        testUpload()
         testNiceCeiling()
         testStoreRoundTrip()
         testStability()
@@ -40,6 +41,36 @@ import Foundation
         let mbps = try? Burst.secondHalfMbps(chunks)
         check(mbps.map { abs($0 - 10.24) < 0.01 } ?? false, "second-half rate = 128000 B in 0.1 s = 10.24 Mbps")
         check((try? Burst.secondHalfMbps([(t0, 1000)])) == nil, "incomplete burst throws")
+    }
+
+    static func testUpload() {
+        check((try? UploadBurst.mbps(duration: 0.2)) == 10.24, "upload rate = 256000 B in 0.2 s = 10.24 Mbps")
+        for duration in [0.0, -1, .infinity, .nan] {
+            check((try? UploadBurst.mbps(duration: duration)) == nil, "invalid upload duration rejected")
+        }
+        let original = sample(1, ping: 20)
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        let legacy = try! encoder.encode(original)
+        let decoded = try! decoder.decode(Sample.self, from: legacy)
+        check(decoded.uploadMbps == nil && decoded.uploadFailed == nil, "old history loads without upload fields")
+        var withUpload = original
+        withUpload.uploadMbps = 12.5
+        withUpload.uploadFailed = true
+        let roundTrip = try! decoder.decode(Sample.self, from: encoder.encode(withUpload))
+        check(roundTrip.uploadMbps == 12.5 && roundTrip.uploadFailed == true, "upload history round-trips")
+        check(BurstPolicy.lastTestAt(in: [withUpload]) == original.t, "upload attempts suppress immediate automatic retries")
+        check(Stability.rate(state: .online, samples: [withUpload], events: []).failedTests == 1,
+              "upload failure contributes to stability")
+        check(StatusFile.window([withUpload]).failedTests == 1, "status window counts upload failures")
+        var s = Snapshot()
+        s.upload = (12.5, original.t)
+        s.testCompletedAt = original.t
+        let status = StatusFile.status(from: s)
+        check(status.uploadMbps == 12.5 && status.uploadAt == original.t, "status includes upload result and timestamp")
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        check(status.testCompletedAt.flatMap { formatter.date(from: $0) } != nil, "combined completion has subsecond precision")
     }
 
     static func testNiceCeiling() {

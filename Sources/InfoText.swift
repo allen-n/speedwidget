@@ -79,14 +79,14 @@ enum InfoText {
 
     static func dataUsed(total: Int, tests: Int, testBytes: Int) -> Tip {
         ["Data this widget used today",
-         "\(tests) speed test\(tests == 1 ? "" : "s") (~262 KB each) = \(testBytes / 1000) KB; the rest is pings (~250 bytes each) and IP lookups.",
+         "\(tests) speed test\(tests == 1 ? "" : "s") (~524 KB per paired test) = \(testBytes / 1000) KB; the rest is pings (~250 bytes each) and IP lookups.",
          "Automatic tests run at most every 3 hours. Clicking the card runs one now."]
     }
 
     static func speedTest(_ t: TestResult) -> Tip {
         let time = DateFormatter.localizedString(from: t.at, dateStyle: .medium, timeStyle: .short)
         guard let mbps = t.mbps else {
-            return ["Speed test failed · \(time)", "The 256 KB download did not finish - often the first sign the connection broke."]
+            return ["Speed test failed · \(time)", "A download or upload test did not finish - often the first sign the connection broke."]
         }
         return [title("Speed test", String(format: "%.1f Mbps", mbps), verdict(download: mbps)), time] + Array(download(mbps).dropFirst(2))
     }

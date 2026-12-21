@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Network
 
-/// What the widget shows. Built by Monitor, drawn by WidgetController.
+/// Current measurements, shared by the menu, status API, and legacy card renderer.
 struct Snapshot {
     var state: LinkState = .offline
     var stateSince = Date()
@@ -10,6 +10,8 @@ struct Snapshot {
     var info = ConnectionInfo()
     var pingMs: Double?
     var burst: (mbps: Double, at: Date)?
+    var upload: (mbps: Double, at: Date)?
+    var testCompletedAt: Date?
     var liveRxMbps = 0.0
     var samples: [Sample] = []
     var events: [ConnectionEvent] = []
@@ -22,10 +24,13 @@ struct Snapshot {
     var testBytesToday = 0
 }
 
-/// Owns all measuring: passive traffic, TCP pings, 256 KB burst at most every 3 h (BurstPolicy), connection events.
+/// Owns all measuring: passive traffic, TCP pings, paired 256 KB down/up tests, connection events.
 /// Everything runs on the main queue; network calls are awaited in Tasks.
 /// Main-queue only (all timers and Task bodies run on main), hence @unchecked Sendable.
 final class Monitor: @unchecked Sendable {
+    // Isolated data directories also isolate CLI requests from the user’s running app.
+    static let runNowNotification = Notification.Name("io.github.franzenzenhofer.speedwidget.runNow"
+        + (ProcessInfo.processInfo.environment["SPEEDWIDGET_DIR"].map { "." + $0 } ?? ""))
     static let trafficInterval: TimeInterval = 2
     static let sampleInterval: TimeInterval = 60
     static let chartWindow: TimeInterval = 6 * 3600
@@ -44,7 +49,9 @@ final class Monitor: @unchecked Sendable {
     private var failStreak = 0
     private var minutePing: Double?
     private var minuteBurst: Double?
+    private var minuteUpload: Double?
     private var minuteBurstFailed = false
+    private var minuteUploadFailed = false
     private var minutePingFails = 0
     private var minuteBytes = 0
     private var lastBurstStart = Date.distantPast
@@ -64,6 +71,12 @@ final class Monitor: @unchecked Sendable {
         lastBurstStart = BurstPolicy.lastTestAt(in: samples.items) ?? .distantPast
         networkKey = events.items.last { $0.note?.hasPrefix(Self.switchPrefix) == true }?.note.map { String($0.dropFirst(Self.switchPrefix.count)) }
         snap.burst = samples.items.last { $0.burstMbps != nil }.map { ($0.burstMbps!, $0.t) }
+        snap.upload = samples.items.last { $0.uploadMbps != nil }.map { ($0.uploadMbps!, $0.t) }
+        snap.testCompletedAt = BurstPolicy.lastTestAt(in: samples.items)
+        // CLI requests must work without creating a desktop window.
+        DistributedNotificationCenter.default().addObserver(forName: Self.runNowNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.runNow(trigger: "run-now notification")
+        }
         observeSleep()
         pathMonitor.pathUpdateHandler = { [weak self] path in DispatchQueue.main.async { self?.pathChanged(path) } }
         pathMonitor.start(queue: .main)
@@ -88,7 +101,7 @@ final class Monitor: @unchecked Sendable {
         }
     }
 
-    /// Manual test (click / run-now): ping + burst right away, on any network.
+    /// Manual test (menu / CLI): ping + download + upload right away, on any network.
     func runNow(trigger: String) {
         Log.write(String(format: "manual test via %@", trigger))
         ping()
@@ -175,6 +188,18 @@ final class Monitor: @unchecked Sendable {
             } catch {
                 testFailed(error)
             }
+            // Charge the payload estimate even on failure: some or all of it may have been sent.
+            minuteBytes += UploadBurst.estimatedBytes
+            do {
+                let r = try await UploadBurst.run()
+                minuteUpload = r.mbps
+                snap.upload = (r.mbps, Date())
+                Log.write(String(format: "upload %.1f Mbps on %@", r.mbps, snap.info.label))
+            } catch {
+                testFailed(error, upload: true)
+            }
+            if let failure = snap.lastFailedTest, failure.at < lastBurstStart { snap.lastFailedTest = nil }
+            snap.testCompletedAt = Date()
             snap.isTesting = false
             publish()
         }
@@ -201,10 +226,10 @@ final class Monitor: @unchecked Sendable {
     }
 
     /// A failed speed test is evidence of a broken connection: log it, count it as a failed probe, re-check now.
-    private func testFailed(_ error: Error) {
-        let text = "speed test failed: \(Self.shortError(error))"
-        minuteBurstFailed = true
-        minuteBytes += Burst.tlsOverheadEstimate
+    private func testFailed(_ error: Error, upload: Bool = false) {
+        let text = "\(upload ? "upload" : "download") speed test failed: \(Self.shortError(error))"
+        if upload { minuteUploadFailed = true }
+        else { minuteBurstFailed = true; minuteBytes += Burst.tlsOverheadEstimate }
         snap.lastFailedTest = (Date(), text)
         record(event: text, testFailed: true)
         apply(pingOK: false)
@@ -228,9 +253,10 @@ final class Monitor: @unchecked Sendable {
         samples.append(Sample(
             t: Date(), state: snap.state, pingMs: minutePing, rxPeakMbps: w.peak, rxAvgMbps: w.rxAvg,
             txAvgMbps: w.txAvg, burstMbps: minuteBurst, bytesUsed: minuteBytes, link: snap.info.label,
-            burstFailed: minuteBurstFailed ? true : nil, pingFails: minutePingFails > 0 ? minutePingFails : nil
+            burstFailed: minuteBurstFailed ? true : nil, pingFails: minutePingFails > 0 ? minutePingFails : nil,
+            uploadMbps: minuteUpload, uploadFailed: minuteUploadFailed ? true : nil
         ))
-        (minutePing, minuteBurst, minuteBytes, minuteBurstFailed, minutePingFails) = (nil, nil, 0, false, 0)
+        (minutePing, minuteBurst, minuteUpload, minuteBytes, minuteBurstFailed, minuteUploadFailed, minutePingFails) = (nil, nil, nil, 0, false, false, 0)
         snap.liveRxMbps = 0
         publish()
     }
@@ -244,7 +270,7 @@ final class Monitor: @unchecked Sendable {
             ?? (minuteBurstFailed ? TestResult(at: snap.lastFailedTest?.at ?? Date(), mbps: nil) : nil)
         snap.recentTests = SpeedHistoryView.recent(from: samples.items, pending: pending)
         let today = samples.since(Calendar.current.startOfDay(for: Date()))
-        let testMinutes = today.filter { $0.burstMbps != nil || $0.burstFailed == true }
+        let testMinutes = today.filter { $0.burstMbps != nil || $0.burstFailed == true || $0.uploadMbps != nil || $0.uploadFailed == true }
         snap.testsToday = testMinutes.count
         snap.testBytesToday = testMinutes.reduce(0) { $0 + $1.bytesUsed }
         snap.bytesToday = samples.since(Calendar.current.startOfDay(for: Date())).reduce(minuteBytes) { $0 + $1.bytesUsed }

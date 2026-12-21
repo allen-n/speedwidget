@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() { echo "FAIL $1"; exit 1; }
 
-ALLOWED='^(https://1\.1\.1\.1/cdn-cgi/trace|https://speed\.cloudflare\.com/__down\?bytes=)$'
+ALLOWED='^(https://1\.1\.1\.1/cdn-cgi/trace|https://speed\.cloudflare\.com/__(down|up)\?bytes=)$'
 URLS=$(grep -ohE 'https?://[^" )\\]+' Sources/*.swift | grep -vE '^https://(www\.itu\.int|help\.netflix\.com|www\.metageek\.com)/' | sed 's/\\(.*//' | sort -u)
 while read -r url; do
   [ -z "$url" ] && continue

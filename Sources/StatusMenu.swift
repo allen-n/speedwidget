@@ -1,7 +1,6 @@
 import AppKit
 
-/// Menu bar icon + the same menu on right-click of the card: the visible controls of the app
-/// Latest measurements above the existing app commands; opening the menu never runs a test.
+/// The app's UI: native menu bar summary and commands. Opening it never runs a test.
 final class StatusMenu: NSObject, NSMenuDelegate {
     static let cliLinkTarget = "~/.local/bin/speedwidget"
 
@@ -9,7 +8,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let snapshot: () -> Snapshot
     private let runNow: () -> Void
-    private let summaryItems = (0..<5).map { _ in NSMenuItem(title: "", action: nil, keyEquivalent: "") }
+    private let summaryItems = (0..<6).map { _ in NSMenuItem(title: "", action: nil, keyEquivalent: "") }
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
     init(snapshot: @escaping () -> Snapshot, runNow: @escaping () -> Void) {
@@ -29,7 +28,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             menu.addItem(entry)
         }
         menu.addItem(.separator())
-        add("Run Speed Test Now (256 KB)", #selector(runTest), key: "t")
+        add("Run Speed Test Now (512 KB payload)", #selector(runTest), key: "t")
         menu.addItem(.separator())
         if LoginItem.isAvailable { loginItem.target = self; menu.addItem(loginItem) }
         add("Show Data Folder", #selector(showData))
@@ -48,17 +47,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         loginItem.state = LoginItem.isEnabled ? .on : .off
         let s = snapshot()
-        let failure = s.lastFailedTest.flatMap { failure in
-            failure.at >= (s.burst?.at ?? .distantPast) ? failure : nil
-        }
-        let latestTest = failure?.at ?? s.burst?.at
+        let failure = s.lastFailedTest
+        let latestTest = s.testCompletedAt ?? [s.burst?.at, s.upload?.at, failure?.at].compactMap { $0 }.max()
         let download = s.burst.map { String(format: "%.1f Mbps", $0.mbps) } ?? "Not measured yet"
+        let upload = s.upload.map { String(format: "%.1f Mbps", $0.mbps) } ?? "Not measured yet"
         let ping = s.pingMs.map { "\(Int($0)) ms" } ?? "Not measured yet"
         let testedAt = latestTest.map { DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short) }
             ?? "Not measured yet"
         var titles = ["\(s.state.text.capitalized) · \(s.info.label)", "Last download: \(download)",
-                      "Last ping: \(ping)", "Last test: \(testedAt)"]
-        if s.isTesting { titles.append("Testing now (256 KB)…") }
+                      "Last upload: \(upload)", "Last ping: \(ping)", "Last test: \(testedAt)"]
+        if s.isTesting { titles.append("Testing now (512 KB payload)…") }
         else if let failure { titles.append(failure.text) }
         for (index, entry) in summaryItems.enumerated() {
             entry.isHidden = index >= titles.count

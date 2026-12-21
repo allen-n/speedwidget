@@ -1,6 +1,6 @@
 import Foundation
 
-/// When an automatic 256 KB speed test is worth its data. Pure, tested.
+/// When an automatic paired speed test is worth its data. Pure, tested.
 enum BurstPolicy {
     /// Automatic tests at most every 3 h (manual tests any time).
     static let interval: TimeInterval = 3 * 3600
@@ -19,6 +19,6 @@ enum BurstPolicy {
 
     /// Time of the last test (ok or failed) in the history.
     static func lastTestAt(in samples: [Sample]) -> Date? {
-        samples.last { $0.burstMbps != nil || $0.burstFailed == true }?.t
+        samples.last { $0.burstMbps != nil || $0.burstFailed == true || $0.uploadMbps != nil || $0.uploadFailed == true }?.t
     }
 }

@@ -1,21 +1,34 @@
 import AppKit
 
-/// `speedwidget --once` runs one ping + one 256 KB burst and prints JSON (used by test.sh).
-/// `speedwidget` with no args shows the desktop widget.
+/// `speedwidget --once` runs ping + 256 KB download + 256 KB upload and prints JSON.
+/// `speedwidget` with no args starts monitoring with a menu bar icon, without a desktop card.
 if let code = CLI.run(CommandLine.arguments) { exit(code) }
 
 if CommandLine.arguments.contains("--once") {
     Task {
-        let ping = await Ping.run()
+        var result: [String: Any] = ["pingMs": await Ping.run() ?? -1]
+        var bytesUsed = Ping.estimatedBytes
+        var failed = false
         do {
-            let burst = try await Burst.run()
-            print(String(format: "{\"pingMs\":%.1f,\"burstMbps\":%.2f,\"bytesUsed\":%d}",
-                         ping ?? -1, burst.mbps, burst.bytesUsed + Ping.estimatedBytes))
-            exit(0)
+            let download = try await Burst.run()
+            result["burstMbps"] = download.mbps
+            bytesUsed += download.bytesUsed
         } catch {
-            FileHandle.standardError.write("speedwidget error: \(error)\n".data(using: .utf8)!)
-            exit(1)
+            result["downloadError"] = Monitor.shortError(error)
+            bytesUsed += Burst.tlsOverheadEstimate
+            failed = true
         }
+        bytesUsed += UploadBurst.estimatedBytes
+        do {
+            result["uploadMbps"] = try await UploadBurst.run().mbps
+        } catch {
+            result["uploadError"] = Monitor.shortError(error)
+            failed = true
+        }
+        result["bytesUsed"] = bytesUsed
+        let json = try! JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
+        print(String(data: json, encoding: .utf8)!)
+        exit(failed ? 1 : 0)
     }
     dispatchMain()
 }
@@ -23,8 +36,6 @@ if CommandLine.arguments.contains("--once") {
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let monitor = Monitor()
-let controller = WidgetController(monitor: monitor)
 let statusMenu = StatusMenu(snapshot: { monitor.snap }) { monitor.runNow(trigger: "menu") }
-controller.card.menu = statusMenu.menu
-controller.start()
+monitor.start()
 app.run()

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 1) logic tests, 2) click test, 3) one real ping + 256 KB burst that must stay inside the data budget.
+# Logic/UI checks, menu-only/CLI integration, and real paired down/up tests with a data budget.
 set -euo pipefail
 cd "$(dirname "$0")"
 bash build.sh >/dev/null
@@ -14,15 +14,26 @@ swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o build/hover-tes
 ./build/hover-test
 swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o build/tip-test Tests/TipRenderTest.swift $LIB
 ./build/tip-test
+swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o build/menuonly-test Tests/MenuOnlyTest.swift $LIB
+./build/menuonly-test
 OUT=$(./build/speedwidget --once)
 echo "$OUT"
 python3 -I - "$OUT" <<'PY'
 import json, sys
 r = json.loads(sys.argv[1])
 assert r["burstMbps"] > 0, "burst must be > 0"
+assert r["uploadMbps"] > 0, "upload must be > 0"
 assert r["pingMs"] > 0, "ping must succeed"
-assert r["bytesUsed"] <= 300_000, f"data budget broken: {r['bytesUsed']}"
-print("PASS real test within 300 KB")
+assert r["bytesUsed"] <= 550_000, f"data budget broken: {r['bytesUsed']}"
+print("PASS real download + upload test within 550 KB")
+import os, subprocess
+for direction, field, error in [("UPLOAD", "burstMbps", "uploadError"), ("BURST", "uploadMbps", "downloadError")]:
+    p = subprocess.run(["./build/speedwidget", "--once"],
+                       env={**os.environ, f"SPEEDWIDGET_{direction}_URL": "http://127.0.0.1:1/"},
+                       capture_output=True, text=True, timeout=45)
+    partial = json.loads(p.stdout)
+    assert p.returncode == 1 and partial[field] > 0 and error in partial, partial
+print("PASS standalone paired tests preserve partial success")
 PY
 bash Tests/events-test.sh
 bash Tests/no-cost-test.sh

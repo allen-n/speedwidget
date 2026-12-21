@@ -3,9 +3,6 @@ import AppKit
 /// Borderless window on the desktop layer (under all windows, on every Space) that shows a CardView.
 final class WidgetController: NSObject {
     static let margin: CGFloat = 24
-    static let runNowNotification = Notification.Name("io.github.franzenzenhofer.speedwidget.runNow")
-    /// SPEEDWIDGET_HEADLESS=1 runs the monitor without showing a window (tests).
-    static let headless = ProcessInfo.processInfo.environment["SPEEDWIDGET_HEADLESS"] == "1"
 
     private let window: NSWindow
     private let monitor: Monitor
@@ -21,15 +18,6 @@ final class WidgetController: NSObject {
         monitor.onChange = { [weak self] snap in self?.render(snap) }
     }
 
-    func start() {
-        if !Self.headless { window.orderFront(nil) }
-        // Sandboxed apps may only post/observe distributed notifications with userInfo nil (CLI.swift posts nil).
-        DistributedNotificationCenter.default().addObserver(forName: Self.runNowNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.monitor.runNow(trigger: "run-now notification")
-        }
-        monitor.start()
-    }
-
     func render(_ s: Snapshot) {
         let stateColor: NSColor = s.state == .online ? .systemGreen : s.state == .offline ? .systemRed : .systemOrange
         card.dot.layer?.backgroundColor = stateColor.cgColor
@@ -41,7 +29,7 @@ final class WidgetController: NSObject {
         card.speedNumber.stringValue = s.burst.map { $0.mbps >= 10 ? String(format: "%.0f", $0.mbps) : String(format: "%.1f", $0.mbps) } ?? "--"
         card.speedUnit.stringValue = "Mbps"
         card.pingNumber.stringValue = s.pingMs.map { "\(Int($0)) ms" } ?? "-- ms"
-        card.speedCaption.stringValue = s.isTesting ? "Testing now (256 KB)..."
+        card.speedCaption.stringValue = s.isTesting ? "Testing now (512 KB payload)..."
             : s.burst.map { "Download, 256 KB test at \(Self.time($0.at))" } ?? "Download, click the card to test"
         let networkIcon = s.info.isHotspot ? "iphone" : s.info.kind == "Ethernet" ? "cable.connector" : "network"
         card.networkRow.set(networkIcon, s.info.label)

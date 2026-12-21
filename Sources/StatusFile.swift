@@ -22,6 +22,10 @@ struct Status: Codable {
     let pingMs: Double?
     let burstMbps: Double?
     let burstAt: Date?
+    let uploadMbps: Double?
+    let uploadAt: Date?
+    /// ISO 8601 with fractional seconds so subsecond CLI tests cannot be mistaken for stale results.
+    let testCompletedAt: String?
     let testing: Bool
     let widgetBytesToday: Int
     let last6h: Window
@@ -51,6 +55,8 @@ final class StatusFile {
             network: s.info.label, interface: s.info.interface, kind: s.info.kind, metered: s.info.isMetered,
             iPhoneHotspot: s.info.isHotspot, gateway: s.info.gateway, wifi: wifi, publicIP: s.info.publicIP,
             cloudflareLocation: s.info.location, pingMs: s.pingMs, burstMbps: s.burst?.mbps, burstAt: s.burst?.at,
+            uploadMbps: s.upload?.mbps, uploadAt: s.upload?.at,
+            testCompletedAt: s.testCompletedAt?.ISO8601Format(.init(includingFractionalSeconds: true)),
             testing: s.isTesting, widgetBytesToday: s.bytesToday, last6h: window(s.samples),
             stability: s.stability, lastFailedTest: s.lastFailedTest?.text, lastFailedTestAt: s.lastFailedTest?.at,
             files: ["history": dir.appendingPathComponent("history.jsonl").path,
@@ -64,7 +70,7 @@ final class StatusFile {
             hours: 6, medianPingMs: pings.isEmpty ? nil : pings[pings.count / 2],
             maxObservedMbps: samples.map(\.rxPeakMbps).max() ?? 0,
             maxBurstMbps: samples.compactMap(\.burstMbps).max(),
-            failedTests: samples.filter { $0.burstFailed == true }.count,
+            failedTests: samples.filter { $0.burstFailed == true || $0.uploadFailed == true }.count,
             minutesOffline: samples.filter { $0.state == .offline }.count,
             minutesNoInternet: samples.filter { $0.state == .noInternet }.count
         )

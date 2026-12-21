@@ -34,7 +34,7 @@ enum Stability {
         let s = samples.filter { $0.t >= from }
         let e = events.filter { $0.t >= from }
         let drops = e.filter(isDrop).count
-        let failed = s.filter { $0.burstFailed == true }.count
+        let failed = s.filter { $0.burstFailed == true || $0.uploadFailed == true }.count
         let lost = s.reduce(0) { $0 + ($1.pingFails ?? 0) }
         let down = s.filter { $0.state != .online }.count
         let pings = s.compactMap(\.pingMs).sorted()

@@ -31,6 +31,9 @@ struct Sample: Timestamped {
     var burstFailed: Bool? = nil
     /// TCP pings that got no answer in this minute
     var pingFails: Int? = nil
+    /// Optional so existing download-only history remains readable.
+    var uploadMbps: Double? = nil
+    var uploadFailed: Bool? = nil
 }
 
 /// A change of state or network, written the moment it happens.

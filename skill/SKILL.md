@@ -1,11 +1,11 @@
 ---
 name: connection-status
-description: Use whenever you need to know your current internet connection on this Mac - "how fast is the internet", "am I online", "are we on the hotspot / metered / mobile data", "why is everything slow", "was the connection down", "ping", "speed test", "public IP", "Wi-Fi signal", or before deciding whether a large download, upload, install or deploy is OK right now. Reads the always-running speedwidget desktop widget for free (0 bytes); can trigger a 256 KB speed test.
+description: Use whenever you need to know your current internet connection on this Mac - "how fast is the internet", "am I online", "are we on the hotspot / metered / mobile data", "why is everything slow", "was the connection down", "ping", "speed test", "public IP", "Wi-Fi signal", or before deciding whether a large download, upload, install or deploy is OK right now. Reads the always-running speedwidget menu bar monitor for free (0 bytes); can trigger paired download/upload speed tests.
 ---
 
 # connection-status (speedwidget API)
 
-The desktop widget `speedwidget` (https://github.com/franzenzenhofer/speedwidget, LaunchAgent `io.github.franzenzenhofer.speedwidget`, or the Mac App Store app `com.franzai.speedwidget`) measures
+The menu bar monitor `speedwidget` (https://github.com/allen-n/speedwidget, LaunchAgent `io.github.franzenzenhofer.speedwidget`, or the Mac App Store app `com.franzai.speedwidget`) measures
 the connection all the time with almost no data and exposes it to Claude. **Read before you guess:**
 never claim the connection is fast/slow/down without this tool output.
 
@@ -16,8 +16,8 @@ never claim the connection is fast/slow/down without this tool output.
 | `speedwidget status` | 0 bytes | live status JSON; **exit 2 = widget not running / stale (>3 min)** |
 | `speedwidget history [hours]` | 0 bytes | one JSONL line per minute (default 6 h, kept 7 days) |
 | `speedwidget events [hours]` | 0 bytes | connection events JSONL: offline / noInternet / online, network switches (default 24 h) |
-| `speedwidget test` | ~262 KB (only when really needed) | asks the widget for a speed burst now, waits up to 40 s, prints the new status |
-| `speedwidget --once` | ~262 KB | standalone ping + burst, works without the widget |
+| `speedwidget test` | ~524 KB (only when really needed) | asks the app for download + upload, waits up to 65 s, prints completed status; exit 1 on partial failure |
+| `speedwidget --once` | ~524 KB | standalone ping + download + upload, works without the app |
 
 Raw files: `~/Library/Application Support/speedwidget/{status.json,history.jsonl,events.jsonl}` (source install) or
 `~/Library/Containers/com.franzai.speedwidget/Data/Library/Application Support/speedwidget/` (App Store app).
@@ -34,6 +34,9 @@ The CLI always reads the right one; if you read files directly, use whichever st
 - `pingMs`: TCP handshake time to 1.1.1.1:443 (once a minute online, every 10 s while down).
 - `burstMbps`, `burstAt`: last 256 KB download burst (rate over the second half of the bytes). On fast links this is a
   LOWER BOUND (TCP slow start) - say so when quoting it.
+- `uploadMbps`, `uploadAt`: last successful 256 KB upload test. Uses payload divided by the full POST duration,
+  including setup and latency; a conservative small-test estimate, not sustained capacity. Sends generated zero bytes only.
+- `testCompletedAt`: paired-test completion time (ISO 8601 with fractional seconds). `testing` stays true until both directions finish.
 - `last6h`: `medianPingMs`, `maxObservedMbps` (peak of real traffic from the kernel byte counters, 0 bytes, shows what
   the line actually delivered when used), `maxBurstMbps`, `minutesOffline`, `minutesNoInternet`.
 - `stability` (last 60 min, or since the last switch to a different network - field `since`; a widget restart,
@@ -44,7 +47,7 @@ The CLI always reads the right one; if you read files directly, use whichever st
   failed probe and triggers an immediate ping - it is often the first sign the connection broke.
 - `widgetBytesToday`: data the widget itself used today.
 
-## Good / bad thresholds (same as the widget's mouse-over texts, sources in docs/SOURCES.md in the repo)
+## Good / bad thresholds (sources in docs/SOURCES.md in the repo)
 
 - Ping (round trip): good < 100 ms, OK < 300, bad < 800, very bad above (ITU-T G.114: 150 ms one-way transparent,
   400 ms one-way unacceptable - https://www.itu.int/rec/T-REC-G.114).
@@ -55,14 +58,15 @@ The CLI always reads the right one; if you read files directly, use whichever st
 ## Data budget (why it is cheap)
 
 Passive traffic counters: 0 bytes. Ping: bare TCP handshake ~250 bytes/min (~0.36 MB/day).
-Automatic speed burst (256 KB): at most every 3 h, also on mobile; never on a widget restart (last test time is read
-from history); skipped when real traffic in the last hour already reached the last measured speed.
-Manual: click / `speedwidget test`. Cap without manual tests: ~2.5 MB/day. Footer shows tests vs pings split.
+Automatic paired test (256 KB download + 256 KB upload): at most every 3 h, also on mobile; recent tests survive
+restart via history. Skipped when real download traffic in the last hour already reached the last measured download speed.
+Manual: menu / `speedwidget test`. Roughly 5 MB/day for routine healthy automatic checks; manual tests/retries add data.
+`widgetBytesToday` includes conservative upload-attempt estimates, even for failures.
 
 ## How to answer
 
 1. Run `speedwidget status` and quote the numbers with their timestamps; for "is it stable?" quote `stability` with its reasons.
 2. Outage question -> `speedwidget events 24` and give start, end, duration per event.
-3. Need a fresh number -> `speedwidget test` (costs ~262 KB; fine on mobile).
+3. Need a fresh number -> `speedwidget test` (costs ~524 KB). A partial failure retains the other direction's successful result.
 4. Exit 2 -> the widget is not running: `launchctl kickstart -k gui/$(id -u)/io.github.franzenzenhofer.speedwidget`, or
    reinstall with `bash install.sh` in the cloned repo.
