@@ -26,7 +26,7 @@ enum InfoText {
 
     static func ping(_ ms: Double?) -> Tip {
         [title("Ping", ms.map { "\(Int($0)) ms" }, ms.map(verdict(ping:))),
-         "Time for one round trip to Cloudflare (1.1.1.1), measured once a minute with a bare connection handshake (~250 bytes). Lower is better.",
+         "Apple-endpoint TCP reachability latency, measured once a minute with a bare connection handshake (~250 bytes). This is separate from networkQuality idle latency.",
          "Good: under 100 ms. OK: 100-300 ms. Bad: over 300 ms. Very bad: over 800 ms.",
          "Above ~300 ms video calls and remote desktops feel laggy.",
          "Source: ITU-T G.114 (150 ms one-way = transparent, 400 ms one-way = unacceptable)."]
@@ -34,7 +34,7 @@ enum InfoText {
 
     static func download(_ mbps: Double?) -> Tip {
         [title("Download", mbps.map { String(format: "%.1f Mbps", $0) }, mbps.map(verdict(download:))),
-         "Download speed from a tiny 256 KB test. On fast lines this is a lower bound - a short test cannot reach full speed.",
+         "Download throughput from a manually requested Apple networkQuality test. Full tests can use substantial data.",
          "Bad: under 3 Mbps. OK: 3-5 (HD video). Good: 5-15 (Full HD). Very good: 15+ (4K).",
          "Source: Netflix help (HD 3 Mbps, Full HD 5 Mbps, 4K 15 Mbps)."]
     }
@@ -73,20 +73,20 @@ enum InfoText {
     static func publicIP(_ ip: String, location: String) -> Tip {
         ["Public IP: \(ip.isEmpty ? "unknown" : ip)",
          "The address the internet sees for you. Changes when you switch networks.",
-         "\(location): the Cloudflare data center (and country) serving you - a rough location.",
+         "Legacy location: \(location). This version does not fetch public IP or location.",
          "Click to copy the IP."]
     }
 
     static func dataUsed(total: Int, tests: Int, testBytes: Int) -> Tip {
         ["Data this widget used today",
-         "\(tests) speed test\(tests == 1 ? "" : "s") (~262 KB each) = \(testBytes / 1000) KB; the rest is pings (~250 bytes each) and IP lookups.",
-         "Automatic tests run at most every 3 hours. Clicking the card runs one now."]
+         "Full networkQuality test byte usage is unknown; no fixed data budget is claimed.",
+         "Full tests are manual only. Background Apple reachability probes use roughly 250 bytes each."]
     }
 
     static func speedTest(_ t: TestResult) -> Tip {
         let time = DateFormatter.localizedString(from: t.at, dateStyle: .medium, timeStyle: .short)
         guard let mbps = t.mbps else {
-            return ["Speed test failed · \(time)", "The 256 KB download did not finish - often the first sign the connection broke."]
+            return ["Speed test failed · \(time)", "A download or upload test did not finish - often the first sign the connection broke."]
         }
         return [title("Speed test", String(format: "%.1f Mbps", mbps), verdict(download: mbps)), time] + Array(download(mbps).dropFirst(2))
     }

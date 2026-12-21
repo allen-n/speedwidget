@@ -1,7 +1,7 @@
 import AppKit
 
 /// Design B: two strips over the last 6 h.
-/// Download strip: light blue bars = real traffic peak per minute (0 bytes), blue dots = 256 KB bursts, red x = failed test.
+/// Download strip: light blue bars = real traffic peak per minute (0 bytes), blue dots = manual speed tests, red x = failed test.
 /// Ping strip: thin line. Pink band = offline, peach band = connected but no internet.
 final class ChartView: NSView {
     static let font = NSFont.systemFont(ofSize: 16)

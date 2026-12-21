@@ -1,16 +1,18 @@
 import AppKit
 
-/// Menu bar icon + the same menu on right-click of the card: the visible controls of the app
-/// (run a test, open at login, data folder, terminal command, about, quit).
+/// The app's UI: native menu bar summary and commands. Opening it never runs a test.
 final class StatusMenu: NSObject, NSMenuDelegate {
     static let cliLinkTarget = "~/.local/bin/speedwidget"
 
     let menu = NSMenu()
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let snapshot: () -> Snapshot
     private let runNow: () -> Void
+    private let summaryItems = (0..<7).map { _ in NSMenuItem(title: "", action: nil, keyEquivalent: "") }
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
-    init(runNow: @escaping () -> Void) {
+    init(snapshot: @escaping () -> Snapshot, runNow: @escaping () -> Void) {
+        self.snapshot = snapshot
         self.runNow = runNow
         super.init()
         item.button?.image = NSImage(systemSymbolName: "gauge.with.dots.needle.67percent", accessibilityDescription: "speedwidget")
@@ -21,7 +23,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     private func build() {
-        add("Run Speed Test Now (256 KB)", #selector(runTest), key: "t")
+        for entry in summaryItems {
+            entry.isEnabled = false
+            menu.addItem(entry)
+        }
+        menu.addItem(.separator())
+        add("Run Network Quality Test (data-heavy)", #selector(runTest), key: "t")
         menu.addItem(.separator())
         if LoginItem.isAvailable { loginItem.target = self; menu.addItem(loginItem) }
         add("Show Data Folder", #selector(showData))
@@ -37,7 +44,26 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(entry)
     }
 
-    func menuWillOpen(_ menu: NSMenu) { loginItem.state = LoginItem.isEnabled ? .on : .off }
+    func menuWillOpen(_ menu: NSMenu) {
+        loginItem.state = LoginItem.isEnabled ? .on : .off
+        let s = snapshot()
+        let failure = s.lastFailedTest
+        let latestTest = s.testCompletedAt ?? [s.burst?.at, s.upload?.at, failure?.at].compactMap { $0 }.max()
+        let download = s.burst.map { String(format: "%.1f Mbps", $0.mbps) } ?? "Not measured yet"
+        let upload = s.upload.map { String(format: "%.1f Mbps", $0.mbps) } ?? "Not measured yet"
+        let latency = s.idleLatencyMs.map { String(format: "%.1f ms", $0) } ?? "Not measured yet"
+        let rpm = s.responsivenessRpm.map { String(format: "%.0f RPM", $0) } ?? "Not measured yet"
+        let testedAt = latestTest.map { DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short) }
+            ?? "Not measured yet"
+        var titles = ["\(s.state.text.capitalized) · \(s.info.label)", "Last download: \(download)",
+                      "Last upload: \(upload)", "Idle latency: \(latency)", "Responsiveness: \(rpm)", "Last test: \(testedAt)"]
+        if s.isTesting { titles.append("Testing with networkQuality…") }
+        else if let failure { titles.append(failure.text) }
+        for (index, entry) in summaryItems.enumerated() {
+            entry.isHidden = index >= titles.count
+            entry.title = index < titles.count ? titles[index] : ""
+        }
+    }
 
     @objc private func runTest() { runNow() }
     @objc private func toggleLogin() { loginItem.state = LoginItem.toggle() ? .on : .off }
@@ -56,7 +82,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     @objc private func about() {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: "Open source: github.com/franzenzenhofer/speedwidget\nNo account, no tracking. Talks only to Cloudflare (1.1.1.1, speed.cloudflare.com)."),
+            .credits: NSAttributedString(string: "Fork: github.com/allen-n/speedwidget\nNo account or tracking. Manual tests use Apple networkQuality; background probes use an Apple endpoint."),
         ])
     }
 }

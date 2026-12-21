@@ -1,26 +1,32 @@
 #!/bin/bash
-# 1) logic tests, 2) click test, 3) one real ping + 256 KB burst that must stay inside the data budget.
+# Fixtures for full tests + a loopback TCP probe: no real networkQuality load test.
 set -euo pipefail
 cd "$(dirname "$0")"
 bash build.sh >/dev/null
 LIB=$(ls Sources/*.swift | grep -v main.swift)
-swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o build/logic-test Tests/LogicTest.swift $LIB
-./build/logic-test
-swiftc -swift-version 5 -parse-as-library -o build/clickcard-test Tests/ClickCardTest.swift Sources/ClickCard.swift
-./build/clickcard-test
-swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o build/hover-test Tests/HoverRenderTest.swift $LIB
-./build/hover-test
-swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o build/tip-test Tests/TipRenderTest.swift $LIB
-./build/tip-test
-OUT=$(./build/speedwidget --once)
-echo "$OUT"
-python3 -I - "$OUT" <<'PY'
-import json, sys
-r = json.loads(sys.argv[1])
-assert r["burstMbps"] > 0, "burst must be > 0"
-assert r["pingMs"] > 0, "ping must succeed"
-assert r["bytesUsed"] <= 300_000, f"data budget broken: {r['bytesUsed']}"
-print("PASS real test within 300 KB")
+for name in LogicTest NetworkQualityTest StatusMenuTest ClickCardTest HoverRenderTest TipRenderTest MenuOnlyTest; do
+  swiftc -swift-version 5 -parse-as-library -framework CoreWLAN -o "build/$name" "Tests/$name.swift" $LIB
+  "./build/$name"
+done
+python3 -I - <<'PY'
+import json, os, pathlib, subprocess
+executable = str(pathlib.Path('Tests/Fixtures/networkQuality').resolve())
+cases = [
+    ({'dl_throughput': 125000000, 'ul_throughput': 25000000, 'base_rtt': 24.5, 'responsiveness': 1200}, 0),
+    ({'dl_throughput': 125000000, 'error_code': 42, 'error_domain': 'fixture'}, 1),
+    ({}, 1),
+]
+for fixture, expected in cases:
+    p = subprocess.run(['./build/speedwidget', '--once'], env={**os.environ,
+        'SPEEDWIDGET_NETWORK_QUALITY_EXECUTABLE': executable, 'SPEEDWIDGET_TEST_JSON': json.dumps(fixture)},
+        capture_output=True, text=True, timeout=10)
+    result = json.loads(p.stdout)
+    assert p.returncode == expected and result['source'] == 'networkQuality', result
+    if expected == 0:
+        assert result['burstMbps'] == 125 and result['uploadMbps'] == 25
+        assert result['idleLatencyMs'] == 24.5 and result['responsivenessRpm'] == 1200
+    else:
+        assert result['error']
+print('PASS standalone native test success and partial/error JSON, without a real load test')
 PY
-bash Tests/events-test.sh
 bash Tests/no-cost-test.sh

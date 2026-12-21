@@ -1,18 +1,26 @@
 #!/bin/bash
-# Guard: the widget must never create costs for the maintainer. It talks only to Cloudflare's free public
-# endpoints straight from the user's Mac - no own server, Worker, API key or account.
+# No maintainer hosting, keys, or Cloudflare measurement calls. Full Apple tests are manual, not byte-capped.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-fail() { echo "FAIL $1"; exit 1; }
-
-ALLOWED='^(https://1\.1\.1\.1/cdn-cgi/trace|https://speed\.cloudflare\.com/__down\?bytes=)$'
-URLS=$(grep -ohE 'https?://[^" )\\]+' Sources/*.swift | grep -vE '^https://(www\.itu\.int|help\.netflix\.com|www\.metageek\.com)/' | sed 's/\\(.*//' | sort -u)
-while read -r url; do
-  [ -z "$url" ] && continue
-  echo "$url" | grep -qE "$ALLOWED" || fail "unexpected network endpoint in Sources: $url"
-done <<< "$URLS"
-echo "PASS app endpoints are only Cloudflare's free public ones"
-
-git ls-files | grep -qiE '(^|/)wrangler\.(toml|json)$' && fail "repo contains a wrangler config (paid hosting risk)"
-git grep -qiE 'api[_-]?key|secret|bearer |sk_live|sk-' -- Sources && fail "Sources reference keys or secrets"
-echo "PASS no hosting config, no keys in the app"
+python3 -I - <<'PY'
+import pathlib, re
+sources = {p.name: p.read_text() for p in pathlib.Path('Sources').glob('*.swift')}
+for name, source in sources.items():
+    assert not re.search(r'https?://(?:speed\.)?cloudflare\.|1\.1\.1\.1', source), f'old external endpoint: {name}'
+    for url in re.findall(r'https?://[^" )\\]+', source):
+        assert url.startswith(('https://www.itu.int/', 'https://help.netflix.com/', 'https://www.metageek.com/')), url
+assert '?? "mensura.cdn-apple.com"' in sources['Ping.swift']
+assert '?? "/usr/bin/networkQuality"' in sources['NetworkQuality.swift']
+assert 'static let arguments = ["-c", "-M", "30"]' in sources['NetworkQuality.swift']
+assert sources['Monitor.swift'].count('quality.run()') == 1
+assert 'shouldAutoTest' not in sources['Monitor.swift']
+assert not any(p in sources for p in ['Burst.swift', 'UploadBurst.swift', 'BurstPolicy.swift'])
+print('PASS Apple measurement defaults, no Cloudflare endpoints or automatic full-test policy')
+PY
+if git ls-files | grep -qiE '(^|/)wrangler\.(toml|json)$'; then
+  echo 'FAIL repo contains a hosting config'; exit 1
+fi
+if git grep -qiE 'api[_-]?key|secret|bearer |sk_live|sk-' -- Sources; then
+  echo 'FAIL Sources reference keys or secrets'; exit 1
+fi
+echo 'PASS no hosting config or keys in the app'

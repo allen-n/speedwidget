@@ -11,11 +11,10 @@ import Foundation
 
     static func main() {
         testStateMachine()
-        testBurstMath()
+        testMeasurementHistory()
         testNiceCeiling()
         testStoreRoundTrip()
         testStability()
-        testBurstPolicy()
         testSpeedHistory()
         testInfoText()
         testGateway()
@@ -34,12 +33,33 @@ import Foundation
         check(M.describeDowntime(42) == "42 s" && M.describeDowntime(300) == "5 min" && M.describeDowntime(3720) == "1h 02m", "downtime text")
     }
 
-    static func testBurstMath() {
-        let t0 = Date()
-        let chunks = [(t0, 64_000), (t0.addingTimeInterval(0.1), 128_000), (t0.addingTimeInterval(0.2), 256_000)]
-        let mbps = try? Burst.secondHalfMbps(chunks)
-        check(mbps.map { abs($0 - 10.24) < 0.01 } ?? false, "second-half rate = 128000 B in 0.1 s = 10.24 Mbps")
-        check((try? Burst.secondHalfMbps([(t0, 1000)])) == nil, "incomplete burst throws")
+    static func testMeasurementHistory() {
+        let original = sample(1, ping: 20)
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        let legacy = try! decoder.decode(Sample.self, from: encoder.encode(original))
+        check(legacy.measurementSource == nil && legacy.idleLatencyMs == nil, "legacy history still loads")
+        var native = original
+        native.uploadMbps = 25
+        native.measurementSource = "networkQuality"
+        native.idleLatencyMs = 24.5
+        native.responsivenessRpm = 1200
+        native.testCompletedAt = original.t
+        native.testError = "fixture failure"
+        let roundTrip = try! decoder.decode(Sample.self, from: encoder.encode(native))
+        check(roundTrip.uploadMbps == 25 && roundTrip.idleLatencyMs == 24.5 && roundTrip.responsivenessRpm == 1200
+              && roundTrip.measurementSource == "networkQuality" && roundTrip.testError == "fixture failure", "native metrics, source and error round-trip")
+        var s = Snapshot()
+        s.upload = (25, original.t)
+        s.idleLatencyMs = 24.5
+        s.responsivenessRpm = 1200
+        s.testCompletedAt = original.t
+        let status = StatusFile.status(from: s)
+        check(status.uploadMbps == 25 && status.idleLatencyMs == 24.5 && status.responsivenessRpm == 1200, "API exposes native measurements")
+        check(status.widgetBytesToday == nil, "unknown full-test byte use is not reported as a fixed budget")
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        check(status.testCompletedAt.flatMap { formatter.date(from: $0) } != nil, "completion has subsecond precision")
     }
 
     static func testNiceCeiling() {
@@ -90,20 +110,6 @@ import Foundation
         check(e3.hasPrefix("Ping jumped up to 2.5 s (normally 150 ms)") && e3.hasSuffix("Score 80/100, 80+ counts as stable."), "plain text: spikes -> \(e3)")
         let old = [sample(120, ping: nil, state: .offline, fails: 9)]
         check(Stability.rate(state: .online, samples: calm + old, events: []).score == 100, "problems older than 1 h do not count")
-    }
-
-    static func testBurstPolicy() {
-        let now = Date()
-        let due = { (last: Date?, state: LinkState, burst: Double?, peak: Double) in
-            BurstPolicy.shouldAutoTest(now: now, lastTestAt: last, state: state, lastBurstMbps: burst, recentPeakMbps: peak)
-        }
-        check(due(nil, .online, nil, 0), "never tested -> test")
-        check(!due(now.addingTimeInterval(-600), .online, 5, 0), "tested 10 min ago (e.g. before a restart) -> no test")
-        check(due(now.addingTimeInterval(-4 * 3600), .online, 5, 1), "4 h since last test -> test")
-        check(!due(now.addingTimeInterval(-4 * 3600), .online, 5, 12), "real traffic already beat last result -> skip")
-        check(!due(nil, .noInternet, nil, 0), "not online -> no test")
-        let hist = [sample(30, ping: 1), sample(20, ping: 1, failedTest: true), sample(5, ping: 1)]
-        check(BurstPolicy.lastTestAt(in: hist) == hist[1].t, "last test time read back from history (failed tests count)")
     }
 
     static func testSpeedHistory() {

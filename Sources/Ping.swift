@@ -5,8 +5,9 @@ import Network
 /// About 250 bytes on the wire per ping, no TLS, no HTTP.
 enum Ping {
     /// Override with SPEEDWIDGET_PING_HOST to test failure handling against an unreachable address.
-    static let host = ProcessInfo.processInfo.environment["SPEEDWIDGET_PING_HOST"] ?? "1.1.1.1"
-    static let port: NWEndpoint.Port = 443
+    static let host = ProcessInfo.processInfo.environment["SPEEDWIDGET_PING_HOST"] ?? "mensura.cdn-apple.com"
+    static let port = ProcessInfo.processInfo.environment["SPEEDWIDGET_PING_PORT"]
+        .flatMap(UInt16.init).flatMap(NWEndpoint.Port.init(rawValue:)) ?? 443
     static let timeout: TimeInterval = 10
     static let estimatedBytes = 250
 

@@ -1,34 +1,34 @@
-# speedwidget privacy policy
+# speedwidget privacy policy — Apple measurement fork
 
-Last updated: 2026-11-04
+Last updated: 2026-12-21
 
-**speedwidget collects no data.** It has no account, no analytics, no tracking, no ads and no server of its own.
+This fork has no account, analytics, tracking, advertising, or server of its own.
 
 ## What stays on your Mac
 
-All measurements (speed tests, pings, connection events, the history chart, `status.json`, `history.jsonl`,
-`events.jsonl`, `widget.log`) are written only to the app's own folder on your Mac
-(`~/Library/Containers/com.franzai.speedwidget/Data/Library/Application Support/speedwidget/` for the App Store
-version). History is kept for 7 days and then deleted automatically. Nothing is uploaded anywhere.
+Measurements, connection events, status/history JSON, and logs stay in the app's Application Support directory.
+Per-minute history is retained for 7 days. The app does not upload these files to an application backend.
 
 ## Network connections
 
-To measure your connection, speedwidget talks directly from your Mac to Cloudflare's public services, and nothing else:
+- A manually requested test launches macOS `/usr/bin/networkQuality` with JSON output and a 30-second runtime limit.
+  It uses Apple's default measurement configuration/service; the app does not supply a custom test server.
+- Lightweight background connectivity checks make a bare TCP connection to `mensura.cdn-apple.com:443`, then close it.
+  Normal DNS resolution and operating-system networking also apply.
+- Local interface counters and Wi-Fi radio details are read from macOS without an external request.
 
-| Connection | Purpose |
-|---|---|
-| TCP handshake to `1.1.1.1:443` | ping (round-trip time) |
-| `https://speed.cloudflare.com/__down` | 256 KB download speed test |
-| `https://1.1.1.1/cdn-cgi/trace` | your public IP and the Cloudflare location serving you, shown in the widget |
+Apple's service sees your public IP and the test traffic. Apple's privacy policy applies:
+https://www.apple.com/legal/privacy/. Full networkQuality tests can send/receive substantial data and affect
+other traffic; they run only when explicitly requested. A runtime limit does not impose a byte budget.
 
-Like any website you visit, Cloudflare sees your IP address when these requests are made. Cloudflare's own privacy
-policy applies: https://www.cloudflare.com/privacypolicy/. speedwidget sends no identifiers, cookies or personal data.
+There are no Cloudflare speed-test or public-IP/location requests in this version. Legacy public-IP/location status
+properties remain empty. Background probe byte estimates do not include the native test's unknown total traffic.
 
 ## Wi-Fi details
 
-Wi-Fi band, channel, signal strength and link rate are read locally from macOS. speedwidget does not read your network
-name (SSID) and does not ask for location access.
+Wi-Fi band, channel, signal strength, and link rate are read locally. The app does not request location permission
+or use the Wi-Fi network name (SSID).
 
 ## Contact
 
-Questions: open an issue at https://github.com/franzenzenhofer/speedwidget/issues
+Questions about this fork: https://github.com/allen-n/speedwidget/issues

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Test double only: never contacts a measurement service.
+if [ -n "${SPEEDWIDGET_TEST_CALLS:-}" ]; then
+  printf '%s\n' "$*" >> "$SPEEDWIDGET_TEST_CALLS"
+fi
+printf '%s\n' "${SPEEDWIDGET_TEST_JSON:-}"
+exit "${SPEEDWIDGET_TEST_EXIT_STATUS:-0}"

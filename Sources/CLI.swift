@@ -4,11 +4,11 @@ import Foundation
 ///   speedwidget status            live status JSON; exit 2 if the widget is not running (status stale)
 ///   speedwidget history [hours]   per-minute samples as JSONL (default 6 h)
 ///   speedwidget events [hours]    connection events as JSONL (default 24 h)
-///   speedwidget test              ask the running widget for a 256 KB test now, print the new status
-///   speedwidget --once            standalone ping + burst, prints JSON (does not need the widget)
+///   speedwidget test              request a manual, data-heavy networkQuality test; print completed status
+///   speedwidget --once            standalone networkQuality test (no background probe)
 enum CLI {
     static let staleAfter: TimeInterval = 180
-    static let testTimeout: TimeInterval = 40
+    static let testTimeout: TimeInterval = 65
 
     static func run(_ args: [String]) -> Int32? {
         guard let command = args.dropFirst().first else { return nil }
@@ -25,6 +25,7 @@ enum CLI {
 
     static let usage = """
     speedwidget status | history [hours] | events [hours] | test | --once
+    test / --once: manual Apple networkQuality test; can use substantial data.
     status file: \(StatusFile().url.path)
     """
 
@@ -56,16 +57,19 @@ enum CLI {
 
     static func test() -> Int32 {
         let before = Date()
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         DistributedNotificationCenter.default().postNotificationName(
-            WidgetController.runNowNotification, object: nil, userInfo: nil, deliverImmediately: true)
+            Monitor.runNowNotification, object: nil, userInfo: nil, deliverImmediately: true)
         while Date().timeIntervalSince(before) < testTimeout {
             Thread.sleep(forTimeInterval: 1)
             guard let data = try? Data(contentsOf: StatusFile().url),
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let at = (obj["burstAt"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }),
+                  obj["testing"] as? Bool == false,
+                  let at = (obj["testCompletedAt"] as? String).flatMap({ formatter.date(from: $0) }),
                   at > before else { continue }
             print(String(data: data, encoding: .utf8)!)
-            return 0
+            return obj["lastFailedTest"] == nil ? 0 : 1
         }
         FileHandle.standardError.write("no new test result within \(Int(testTimeout)) s (widget running?)\n".data(using: .utf8)!)
         return 1
